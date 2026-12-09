@@ -1,0 +1,10 @@
+# gitleaks config: default rules plus an allowlist for synthetic demo data.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Synthetic test data and examples"
+paths = [
+  '''\.env\.example$''',
+  '''tests/redteam/data/.*''',
+]

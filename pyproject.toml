@@ -1,0 +1,28 @@
+# Repo-wide tool configuration. Each service keeps its own requirements.txt
+# so its Docker image only installs what it needs.
+[project]
+name = "modelroute"
+version = "0.1.0"
+description = "Compliance-first AI gateway for bank customer support"
+requires-python = ">=3.11"
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+extend-exclude = ["ml/data", "mlruns"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S", "C4", "SIM"]
+ignore = ["S101"]  # assert is fine in tests
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S105", "S106", "S311"]
+"**/tests/**" = ["S105", "S106", "S311"]
+"corebank/app/seed.py" = ["S311"]  # synthetic data, not crypto
+
+[tool.pytest.ini_options]
+addopts = "-ra -q"
+markers = [
+  "network: needs a running compose stack (network isolation tests)",
+  "redteam: PII red-team suite",
+]

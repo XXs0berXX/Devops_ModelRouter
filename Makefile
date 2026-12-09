@@ -1,0 +1,91 @@
+# ModelRoute developer commands. Run `make help` for the list.
+SHELL := /bin/bash
+.DEFAULT_GOAL := help
+
+PY      ?= python3.11
+VENV    ?= .venv
+BIN     := $(VENV)/bin
+COMPOSE := docker compose -f deploy/docker-compose.yml --env-file deploy/.env
+DEV     := $(COMPOSE) -f deploy/docker-compose.dev.yml
+
+SERVICES := corebank gateway frontend
+
+.PHONY: help setup lint fmt test test-corebank redteam quality-gate env dev up down logs ps \
+        build models seed net-test smoke clean
+
+help: ## Show this help
+	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | \
+	  awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}'
+
+# ---------------------------------------------------------------- local python
+$(VENV)/.done: $(wildcard */requirements*.txt) requirements-dev.txt
+	$(PY) -m venv $(VENV)
+	$(BIN)/pip install -q --upgrade pip
+	$(BIN)/pip install -q -r requirements-dev.txt
+	@for s in $(SERVICES); do $(BIN)/pip install -q -r $$s/requirements.txt; done
+	touch $@
+
+setup: $(VENV)/.done ## Create .venv, install deps and pre-commit hooks
+	$(BIN)/pre-commit install
+
+lint: $(VENV)/.done ## Ruff lint + format check
+	$(BIN)/ruff check .
+	$(BIN)/ruff format --check .
+
+fmt: $(VENV)/.done ## Auto-fix lint issues and format
+	$(BIN)/ruff check --fix .
+	$(BIN)/ruff format .
+
+test: $(VENV)/.done ## Unit + integration tests (cloud LLM mocked)
+	$(BIN)/pytest -m "not network and not redteam" corebank gateway tests
+
+test-corebank: $(VENV)/.done ## Only the mock core-banking tests
+	$(BIN)/pytest corebank
+
+redteam: $(VENV)/.done ## PII red-team suite (zero raw PII may leave)
+	$(BIN)/pytest -m redteam tests/redteam
+
+quality-gate: $(VENV)/.done ## Router quality gate (macro-F1 vs threshold/Production)
+	$(BIN)/python scripts/quality_gate.py
+
+# ---------------------------------------------------------------- docker
+deploy/.env:
+	cp deploy/.env.example deploy/.env
+	@echo "Created deploy/.env from the example - edit secrets before deploying."
+
+env: deploy/.env ## Create deploy/.env from the example
+
+dev: deploy/.env ## Run the full stack locally (ports on localhost, no TLS)
+	$(DEV) up -d --build
+	@echo "Frontend http://localhost:8501  Gateway http://localhost:8000  Corebank http://localhost:8100/docs"
+
+up: deploy/.env ## Run the production stack (Caddy + HTTPS)
+	$(COMPOSE) up -d
+
+down: ## Stop the stack
+	$(DEV) down
+
+logs: ## Tail logs of all services
+	$(DEV) logs -f --tail=100
+
+ps: ## Show service status and health
+	$(DEV) ps
+
+build: deploy/.env ## Build all service images
+	$(DEV) build
+
+models: deploy/.env ## Pull Ollama models (the only time Ollama touches the internet)
+	$(DEV) --profile setup run --rm ollama-pull
+
+seed: ## Re-seed the mock bank with fresh synthetic data
+	$(DEV) exec corebank python -m app.seed --reset
+
+net-test: ## Prove internal containers cannot reach the internet
+	bash tests/network/test_isolation.sh
+
+smoke: ## Smoke test a running stack (BASE_URL=https://... make smoke)
+	bash scripts/smoke_test.sh $${BASE_URL:-http://localhost:8000}
+
+clean: ## Remove venv and caches
+	rm -rf $(VENV) .pytest_cache .ruff_cache
+	find . -name __pycache__ -type d -prune -exec rm -rf {} +
