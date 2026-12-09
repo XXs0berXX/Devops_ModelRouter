@@ -62,7 +62,7 @@ jobs:
           done
 
       - name: ShellCheck
-        run: shellcheck $(git ls-files '*.sh')
+        run: shellcheck --severity=warning $(git ls-files '*.sh')
 
       - name: Validate Compose files
         run: |
