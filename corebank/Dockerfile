@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1.7
 # Mock core-banking API. Non-root, read-only friendly, with a health check.
-FROM python:3.11-slim AS base
+FROM python:3.13-slim AS base
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
