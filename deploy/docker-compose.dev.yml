@@ -1,0 +1,29 @@
+# Local development override: `make dev`.
+# Publishes service ports on localhost. Docker cannot publish ports from an
+# internal-only network, so in dev the internal network is NOT isolated. Use the
+# base file alone (`make up`, CI, the VM) to get and test the real isolation.
+services:
+  gateway:
+    ports: ["127.0.0.1:8000:8000"]
+  corebank:
+    ports: ["127.0.0.1:8100:8100"]
+  frontend:
+    ports: ["127.0.0.1:8501:8501"]
+  ollama:
+    ports: ["127.0.0.1:11434:11434"]
+  chromadb:
+    ports: ["127.0.0.1:8001:8000"]
+  postgres:
+    ports: ["127.0.0.1:5432:5432"]
+  mlflow:
+    ports: ["127.0.0.1:5000:5000"]
+  prometheus:
+    ports: ["127.0.0.1:9090:9090"]
+  grafana:
+    ports: ["127.0.0.1:3000:3000"]
+  caddy:
+    profiles: [edge]  # not needed locally
+
+networks:
+  internal:
+    internal: false

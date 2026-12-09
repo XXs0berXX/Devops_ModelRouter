@@ -1,0 +1,4 @@
+# Placeholder so the gateway's policy mount exists. Zarmeen owns the real schema.
+version: 0
+threshold: 0.70
+cloud_allowed_routes: [llm]

@@ -1,0 +1,271 @@
+# ModelRoute stack: one VM plays the bank's data centre.
+#
+# Networks
+#   internal    internal: true. No container on it can reach the internet. Every service.
+#   llm-egress  internal: true. Only gateway + egress-proxy, so no other service can
+#               even reach the proxy.
+#   egress      Only egress-proxy (and the one-off ollama-pull). Internet access.
+#   edge        Only caddy. Receives public traffic on 80/443 and gets TLS certificates.
+#
+# The gateway reaches the cloud LLM through egress-proxy (HTTPS_PROXY), and the proxy
+# only allows the hosts in deploy/egress-proxy/squid.conf. Everything else is blocked,
+# which tests/network/test_isolation.sh proves.
+name: modelroute
+
+x-hardening: &hardening
+  restart: unless-stopped
+  security_opt: ["no-new-privileges:true"]
+  logging:
+    driver: json-file
+    options: { max-size: "10m", max-file: "3" }
+
+x-app: &app
+  <<: *hardening
+  cap_drop: [ALL]
+  networks: [internal]
+
+services:
+  # ------------------------------------------------------------------ edge
+  caddy:
+    <<: *hardening
+    image: caddy:2.8-alpine
+    ports: ["80:80", "443:443", "443:443/udp"]
+    environment:
+      DOMAIN: ${DOMAIN:-localhost}
+      ACME_EMAIL: ${ACME_EMAIL:-}
+    volumes:
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    networks: [edge, internal]
+    depends_on:
+      gateway: { condition: service_healthy }
+      frontend: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:2019/config/"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+
+  egress-proxy:
+    <<: *hardening
+    image: ubuntu/squid:7.2-26.04_stable
+    volumes:
+      - ./egress-proxy/squid.conf:/etc/squid/squid.conf:ro
+    networks: [llm-egress, egress]
+    healthcheck:
+      test: ["CMD-SHELL", "squidclient -h 127.0.0.1 -p 3128 mgr:info >/dev/null 2>&1 || bash -c '</dev/tcp/127.0.0.1/3128'"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    deploy:
+      resources: { limits: { memory: 256m } }
+
+  # ------------------------------------------------------------------ our services
+  gateway:
+    <<: *app
+    image: ${IMAGE_PREFIX:-modelroute}/gateway:${TAG:-dev}
+    build: ../gateway
+    networks: [internal, llm-egress]
+    read_only: true
+    tmpfs: [/tmp]
+    environment:
+      APP_VERSION: ${TAG:-dev}
+      COREBANK_URL: http://corebank:8100
+      COREBANK_API_KEY: ${COREBANK_API_KEY:?set COREBANK_API_KEY in deploy/.env}
+      OLLAMA_URL: http://ollama:11434
+      CHROMA_URL: http://chromadb:8000
+      REDIS_URL: redis://redis:6379/0
+      DATABASE_URL: postgresql://${POSTGRES_USER:-modelroute}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-modelroute}
+      MLFLOW_TRACKING_URI: http://mlflow:5000
+      POLICY_PATH: /policies/policy.yaml
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      # The only way out: through the allow-listing proxy.
+      HTTPS_PROXY: http://egress-proxy:3128
+      HTTP_PROXY: http://egress-proxy:3128
+      NO_PROXY: corebank,ollama,chromadb,redis,postgres,mlflow,prometheus,localhost,127.0.0.1
+    volumes:
+      - ../policies:/policies:ro
+    depends_on:
+      corebank: { condition: service_healthy }
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      egress-proxy: { condition: service_started }
+    deploy:
+      resources: { limits: { memory: 1g } }
+
+  corebank:
+    <<: *app
+    image: ${IMAGE_PREFIX:-modelroute}/corebank:${TAG:-dev}
+    build: ../corebank
+    read_only: true
+    tmpfs: [/tmp]
+    environment:
+      COREBANK_API_KEY: ${COREBANK_API_KEY:?set COREBANK_API_KEY in deploy/.env}
+      COREBANK_DEMO_MODE: ${COREBANK_DEMO_MODE:-true}
+    volumes:
+      - corebank-data:/data
+    deploy:
+      resources: { limits: { memory: 256m } }
+
+  frontend:
+    <<: *app
+    image: ${IMAGE_PREFIX:-modelroute}/frontend:${TAG:-dev}
+    build: ../frontend
+    environment:
+      GATEWAY_URL: http://gateway:8000
+      COREBANK_URL: http://corebank:8100
+      COREBANK_API_KEY: ${COREBANK_API_KEY}
+    depends_on:
+      gateway: { condition: service_healthy }
+    deploy:
+      resources: { limits: { memory: 512m } }
+
+  # ------------------------------------------------------------------ models & data
+  ollama:
+    <<: *hardening
+    image: ollama/ollama:0.5.4
+    networks: [internal]
+    environment:
+      OLLAMA_KEEP_ALIVE: 30m
+      OLLAMA_NUM_PARALLEL: "2"
+    volumes:
+      - ollama-models:/root/.ollama
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    deploy:
+      resources: { limits: { memory: 8g } }
+
+  # One-off model download: `make models`. The only time Ollama's volume is filled
+  # from the internet; the serving container above never has internet access.
+  ollama-pull:
+    image: ollama/ollama:0.5.4
+    profiles: [setup]
+    networks: [egress]
+    volumes:
+      - ollama-models:/root/.ollama
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - >-
+        ollama serve & sleep 5 &&
+        for m in ${OLLAMA_MODELS:-qwen2.5:3b qwen2.5vl:3b}; do ollama pull $$m || exit 1; done
+
+  chromadb:
+    <<: *hardening
+    image: chromadb/chroma:0.5.23
+    networks: [internal]
+    environment:
+      ANONYMIZED_TELEMETRY: "False"
+      IS_PERSISTENT: "TRUE"
+    volumes:
+      - chroma-data:/chroma/chroma
+    deploy:
+      resources: { limits: { memory: 1g } }
+
+  redis:
+    <<: *hardening
+    image: redis:7.4-alpine
+    networks: [internal]
+    command: ["redis-server", "--save", "60", "1", "--maxmemory", "256mb", "--maxmemory-policy", "allkeys-lru"]
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  postgres:
+    <<: *hardening
+    image: postgres:16-alpine
+    networks: [internal]
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-modelroute}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in deploy/.env}
+      POSTGRES_DB: ${POSTGRES_DB:-modelroute}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    deploy:
+      resources: { limits: { memory: 512m } }
+
+  mlflow:
+    <<: *hardening
+    image: ghcr.io/mlflow/mlflow:v2.19.0
+    networks: [internal]
+    command: >-
+      mlflow server --host 0.0.0.0 --port 5000
+      --backend-store-uri sqlite:////mlflow/mlflow.db
+      --artifacts-destination /mlflow/artifacts
+    volumes:
+      - mlflow-data:/mlflow
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/health', timeout=2)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    deploy:
+      resources: { limits: { memory: 1g } }
+
+  # ------------------------------------------------------------------ monitoring
+  prometheus:
+    <<: *hardening
+    image: prom/prometheus:v3.0.1
+    networks: [internal]
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.retention.time=15d
+    volumes:
+      - ../monitoring/prometheus:/etc/prometheus:ro
+      - prometheus-data:/prometheus
+    deploy:
+      resources: { limits: { memory: 512m } }
+
+  grafana:
+    <<: *hardening
+    image: grafana/grafana:11.4.0
+    networks: [internal]
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?set GRAFANA_ADMIN_PASSWORD}
+      GF_SERVER_ROOT_URL: https://${DOMAIN:-localhost}/grafana/
+      GF_SERVER_SERVE_FROM_SUB_PATH: "true"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_PLUGINS_PLUGIN_ADMIN_ENABLED: "false"
+    volumes:
+      - grafana-data:/var/lib/grafana
+    deploy:
+      resources: { limits: { memory: 512m } }
+
+networks:
+  internal:
+    name: modelroute_internal
+    internal: true
+  llm-egress:
+    name: modelroute_llm_egress
+    internal: true
+  egress:
+    name: modelroute_egress
+  edge:
+    name: modelroute_edge
+
+volumes:
+  caddy-data:
+  caddy-config:
+  corebank-data:
+  ollama-models:
+  chroma-data:
+  redis-data:
+  postgres-data:
+  mlflow-data:
+  prometheus-data:
+  grafana-data:
