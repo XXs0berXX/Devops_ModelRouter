@@ -13,6 +13,8 @@ fictional **Rahbar Bank** with synthetic customers only.
 | LLM      | Complaints, credit summaries                   | Groq/Gemini, **masked**     |
 | Handoff  | Unclear or high-risk messages                  | Human agent queue           |
 
+**Live demo:** https://13-205-211-240.sslip.io (API health: `/health`, dashboards: `/grafana/`)
+
 ## Repo layout
 
 ```

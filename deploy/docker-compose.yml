@@ -120,7 +120,7 @@ services:
   # ------------------------------------------------------------------ models & data
   ollama:
     <<: *hardening
-    image: ollama/ollama:0.5.4
+    image: ollama/ollama:0.40.20
     networks: [internal]
     environment:
       OLLAMA_KEEP_ALIVE: 30m
@@ -140,7 +140,7 @@ services:
   # One-off model download: `make models`. The only time Ollama's volume is filled
   # from the internet; the serving container above never has internet access.
   ollama-pull:
-    image: ollama/ollama:0.5.4
+    image: ollama/ollama:0.40.20
     profiles: [setup]
     networks: [egress]
     volumes:
