@@ -230,7 +230,8 @@ jobs:
           trivy() {
             docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
               -v "$HOME/.cache/trivy:/root/.cache/trivy" -v "$PWD/trivy:/out" \
-              aquasec/trivy:${TRIVY_VERSION} "$@"
+              -v "$PWD/.trivyignore:/.trivyignore:ro" \
+              aquasec/trivy:${TRIVY_VERSION} "$@" --ignorefile /.trivyignore
           }
           image="${{ steps.img.outputs.name }}:${{ github.sha }}"
           trivy image --quiet --format sarif --output /out/results.sarif "$image"

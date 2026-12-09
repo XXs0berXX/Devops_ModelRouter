@@ -1,0 +1,7 @@
+# Accepted Trivy findings. Every entry needs a reason and a review date.
+
+# setuptools 70.3.0 path traversal. Trivy infers this package from the Python
+# 3.11.18 runtime version (ensurepip's bundled wheel). Our images delete ensurepip
+# and uninstall setuptools, so the package is not on disk (verified with
+# `find / -iname '*setuptools*'` in the image). Review: 2027-03-01.
+CVE-2025-47273
