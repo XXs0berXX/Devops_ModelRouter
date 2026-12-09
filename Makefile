@@ -18,11 +18,17 @@ help: ## Show this help
 	  awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}'
 
 # ---------------------------------------------------------------- local python
-$(VENV)/.done: $(wildcard */requirements*.txt) requirements-dev.txt
-	$(PY) -m venv $(VENV)
-	$(BIN)/pip install -q --upgrade pip
-	$(BIN)/pip install -q -r requirements-dev.txt
-	@for s in $(SERVICES); do $(BIN)/pip install -q -r $$s/requirements.txt; done
+REQS := requirements-dev.txt $(foreach s,$(SERVICES),$(s)/requirements.txt)
+
+# Uses uv when available (fast, fetches Python 3.11 itself), else python3.11 + pip.
+$(VENV)/.done: $(REQS)
+	@if command -v uv >/dev/null; then \
+	  uv venv -q -p 3.11 --allow-existing $(VENV) && \
+	  uv pip install -q -p $(VENV) $(addprefix -r ,$(REQS)); \
+	else \
+	  $(PY) -m venv $(VENV) && $(BIN)/pip install -q --upgrade pip && \
+	  $(BIN)/pip install -q $(addprefix -r ,$(REQS)); \
+	fi
 	touch $@
 
 setup: $(VENV)/.done ## Create .venv, install deps and pre-commit hooks
@@ -42,7 +48,7 @@ TEST_DIRS := $(foreach d,corebank gateway router backends,$(if $(wildcard $(d)/t
 
 test: $(VENV)/.done ## Unit + integration tests (cloud LLM mocked)
 	@set -e; for d in $(TEST_DIRS); do echo "== $$d"; (cd $$d && ../$(BIN)/pytest); done
-	@if ls tests/integration/test_*.py >/dev/null 2>&1; then $(BIN)/pytest tests/integration; fi
+	@echo "== platform"; $(BIN)/pytest tests -m "not network and not redteam"
 
 test-corebank: $(VENV)/.done ## Only the mock core-banking tests
 	cd corebank && ../$(BIN)/pytest

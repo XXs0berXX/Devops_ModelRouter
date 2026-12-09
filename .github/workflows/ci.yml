@@ -1,0 +1,270 @@
+# CI: lint -> tests -> quality gate -> PII red-team -> build -> Trivy -> push to GHCR
+#
+# Every PR and every push to main runs the whole pipeline. Images are pushed to
+# GHCR only from main; a green run on main triggers the CD workflow.
+# Branch protection requires the single "CI passed" job, so jobs can be added
+# or renamed without touching the protection rule.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  PYTHON_VERSION: "3.11"
+  TRIVY_VERSION: "0.76.2"
+  GITLEAKS_VERSION: "v8.30.1"
+  HADOLINT_VERSION: "v2.16.1"
+
+jobs:
+  # ------------------------------------------------------------------ 1. lint
+  lint:
+    name: Lint (ruff, gitleaks, hadolint, shellcheck, compose)
+    runs-on: ubuntu-24.04
+    outputs:
+      images: ${{ steps.detect.outputs.images }}
+      test_dirs: ${{ steps.detect.outputs.test_dirs }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # gitleaks scans the full history
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Ruff
+        run: |
+          pip install "$(grep '^ruff==' requirements-dev.txt)"
+          ruff check --output-format=github .
+          ruff format --check .
+
+      - name: Gitleaks (secrets in git history)
+        run: |
+          docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:${GITLEAKS_VERSION} \
+            git /repo --config /repo/.gitleaks.toml --redact --verbose --exit-code 1
+
+      - name: Hadolint (Dockerfiles)
+        run: |
+          for f in $(git ls-files '*Dockerfile'); do
+            echo "--- $f"
+            docker run --rm -i -v "$PWD/.hadolint.yaml:/.config/hadolint.yaml:ro" \
+              hadolint/hadolint:${HADOLINT_VERSION} hadolint - < "$f"
+          done
+
+      - name: ShellCheck
+        run: shellcheck $(git ls-files '*.sh')
+
+      - name: Validate Compose files
+        run: |
+          cp deploy/.env.example deploy/.env
+          docker compose -f deploy/docker-compose.yml --env-file deploy/.env config -q
+          docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.dev.yml \
+            --env-file deploy/.env config -q
+
+      - name: Detect services
+        id: detect
+        run: |
+          # Images: every top-level dir with a Dockerfile. Tests: python projects with tests/.
+          images=$(git ls-files '*/Dockerfile' | xargs -n1 dirname | grep -v / | sort -u \
+                   | jq -R . | jq -sc .)
+          test_dirs=$(for d in corebank gateway router backends; do
+                        [ -d "$d/tests" ] && echo "$d"; done | jq -R . | jq -sc .)
+          echo "images=$images" >> "$GITHUB_OUTPUT"
+          echo "test_dirs=$test_dirs" >> "$GITHUB_OUTPUT"
+          echo "images: $images  tests: $test_dirs"
+
+  # ------------------------------------------------------------------ 2. tests
+  test:
+    name: Test (${{ matrix.dir }})
+    needs: lint
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        dir: ${{ fromJSON(needs.lint.outputs.test_dirs) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+      - name: Install
+        run: pip install -r requirements-dev.txt -r ${{ matrix.dir }}/requirements.txt
+      - name: Pytest (cloud LLM mocked)
+        working-directory: ${{ matrix.dir }}
+        run: |
+          pytest --junitxml=junit.xml --cov=app --cov-report=term-missing:skip-covered \
+                 --cov-report=xml:coverage.xml
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: test-results-${{ matrix.dir }}
+          path: |
+            ${{ matrix.dir }}/junit.xml
+            ${{ matrix.dir }}/coverage.xml
+
+  test-platform:
+    name: Test (platform + integration)
+    needs: lint
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+      - run: pip install -r requirements-dev.txt
+      - name: Platform tests (quality gate, PII scanner, integration)
+        run: pytest tests -m "not network and not redteam"
+
+  network-isolation:
+    name: Network isolation
+    needs: lint
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Start the isolated core of the stack
+        run: |
+          cp deploy/.env.example deploy/.env
+          docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d --build \
+            --wait --wait-timeout 180 gateway corebank egress-proxy
+      - name: Prove internal containers cannot reach the internet
+        run: bash tests/network/test_isolation.sh
+      - name: Logs on failure
+        if: failure()
+        run: docker compose -f deploy/docker-compose.yml --env-file deploy/.env logs --tail=100
+      - name: Tear down
+        if: always()
+        run: docker compose -f deploy/docker-compose.yml --env-file deploy/.env down -v
+
+  # ------------------------------------------------------------------ 3. quality gate
+  quality-gate:
+    name: Router quality gate
+    needs: [test, test-platform]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+      - name: Install
+        run: |
+          pip install -r requirements-dev.txt
+          if [ -f ml/requirements.txt ]; then pip install -r ml/requirements.txt; fi
+      - name: Evaluate router against thresholds and Production
+        run: python scripts/quality_gate.py
+
+  # ------------------------------------------------------------------ 4. PII red-team
+  redteam:
+    name: PII red-team
+    needs: [test, test-platform]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+      - name: Install gateway and test deps
+        run: pip install -r requirements-dev.txt -r gateway/requirements.txt
+      - name: Zero raw PII in captured cloud payloads
+        run: pytest tests/redteam -m redteam -v -rs
+
+  # ------------------------------------------------------------------ 5-7. build, scan, push
+  build:
+    name: Build, scan & push (${{ matrix.service }})
+    needs: [lint, quality-gate, redteam, network-isolation]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        service: ${{ fromJSON(needs.lint.outputs.images) }}
+    env:
+      PUSH: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Image name
+        id: img
+        run: |
+          prefix="ghcr.io/${GITHUB_REPOSITORY,,}"
+          echo "name=$prefix/${{ matrix.service }}" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: ${{ matrix.service }}
+          load: true
+          push: false
+          tags: ${{ steps.img.outputs.name }}:${{ github.sha }}
+          cache-from: type=gha,scope=${{ matrix.service }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.service }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.title=modelroute-${{ matrix.service }}
+
+      - name: Trivy scan (fail on fixable HIGH/CRITICAL)
+        run: |
+          mkdir -p trivy
+          trivy() {
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
+              -v "$HOME/.cache/trivy:/root/.cache/trivy" -v "$PWD/trivy:/out" \
+              aquasec/trivy:${TRIVY_VERSION} "$@"
+          }
+          image="${{ steps.img.outputs.name }}:${{ github.sha }}"
+          trivy image --quiet --format sarif --output /out/results.sarif "$image"
+          trivy image --quiet --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 "$image"
+
+      - name: Upload Trivy results to code scanning
+        if: always() && hashFiles('trivy/results.sarif') != ''
+        continue-on-error: true # forks and private repos without GHAS cannot upload
+        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        with:
+          sarif_file: trivy/results.sarif
+          category: trivy-${{ matrix.service }}
+
+      - name: Log in to GHCR
+        if: env.PUSH == 'true'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Push to GHCR
+        if: env.PUSH == 'true'
+        run: |
+          image="${{ steps.img.outputs.name }}"
+          docker tag "$image:${{ github.sha }}" "$image:main"
+          docker push "$image:${{ github.sha }}"
+          docker push "$image:main"
+          echo "Pushed \`$image:${{ github.sha }}\`" >> "$GITHUB_STEP_SUMMARY"
+
+  # ------------------------------------------------------------------ required check
+  ci-ok:
+    name: CI passed
+    if: always()
+    needs: [lint, test, test-platform, network-isolation, quality-gate, redteam, build]
+    runs-on: ubuntu-24.04
+    steps:
+      - name: All jobs succeeded
+        run: |
+          echo '${{ toJSON(needs) }}' | jq -e 'to_entries | all(.value.result == "success")'

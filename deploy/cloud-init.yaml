@@ -1,0 +1,50 @@
+#cloud-config
+# EC2 user data for the ModelRoute VM (Ubuntu 24.04, 16 GB).
+# Installs Docker, creates the `deploy` user that CD logs in as, and hardens SSH.
+# Replace the ssh key below with the deploy public key before launching.
+package_update: true
+package_upgrade: true
+packages:
+  - docker.io
+  - docker-compose-v2
+  - docker-buildx
+  - fail2ban
+  - unattended-upgrades
+  - jq
+  - curl
+
+users:
+  - default
+  - name: deploy
+    shell: /bin/bash
+    groups: [docker]
+    lock_passwd: true
+    ssh_authorized_keys:
+      - ssh-ed25519 REPLACE_WITH_DEPLOY_PUBLIC_KEY modelroute-deploy
+
+write_files:
+  - path: /etc/ssh/sshd_config.d/90-modelroute.conf
+    content: |
+      PasswordAuthentication no
+      KbdInteractiveAuthentication no
+      PermitRootLogin no
+      MaxAuthTries 3
+  - path: /etc/docker/daemon.json
+    content: |
+      {
+        "log-driver": "json-file",
+        "log-opts": { "max-size": "10m", "max-file": "3" },
+        "live-restore": true
+      }
+  - path: /etc/sysctl.d/90-modelroute.conf
+    content: |
+      vm.swappiness=10
+
+runcmd:
+  - fallocate -l 4G /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile
+  - echo '/swapfile none swap sw 0 0' >> /etc/fstab
+  - sysctl --system
+  - mkdir -p /opt/modelroute/releases /opt/modelroute/shared
+  - chown -R deploy:deploy /opt/modelroute && chmod 750 /opt/modelroute
+  - systemctl enable --now docker fail2ban unattended-upgrades
+  - systemctl restart ssh

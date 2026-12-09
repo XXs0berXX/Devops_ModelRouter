@@ -215,6 +215,23 @@ services:
     deploy:
       resources: { limits: { memory: 1g } }
 
+  # Router training job for the improvement loop (`deploy/scripts/retrain.sh`).
+  # Rejaa: ml/Dockerfile builds it; CI publishes it as <prefix>/trainer:<sha>.
+  trainer:
+    <<: *app
+    restart: "no"
+    profiles: [ml]
+    image: ${IMAGE_PREFIX:-modelroute}/trainer:${TAG:-dev}
+    build: ../ml
+    environment:
+      MLFLOW_TRACKING_URI: http://mlflow:5000
+      DATABASE_URL: postgresql://${POSTGRES_USER:-modelroute}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-modelroute}
+    volumes:
+      - ml-data:/data
+    depends_on:
+      mlflow: { condition: service_healthy }
+      postgres: { condition: service_healthy }
+
   # ------------------------------------------------------------------ monitoring
   prometheus:
     <<: *hardening
@@ -267,5 +284,6 @@ volumes:
   redis-data:
   postgres-data:
   mlflow-data:
+  ml-data:
   prometheus-data:
   grafana-data:

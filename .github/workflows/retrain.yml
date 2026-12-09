@@ -1,0 +1,66 @@
+# Router improvement loop (with Rejaa): feedback + agent corrections -> retrain a
+# challenger -> gateway runs it in shadow -> promote in MLflow if it wins.
+# Training runs on the VM inside the isolated network, where the feedback data
+# (Postgres) and MLflow live; customer data never leaves the bank.
+name: Retrain router
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "retrain = train + register a challenger; promote = promote the challenger"
+        type: choice
+        options: [retrain, promote]
+        default: retrain
+  schedule:
+    - cron: "0 21 * * 0" # Mondays 02:00 PKT
+
+concurrency:
+  group: retrain
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  retrain:
+    name: ${{ inputs.action || 'retrain' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    environment: production
+    env:
+      ACTION: ${{ inputs.action || 'retrain' }}
+    steps:
+      - name: Set up SSH
+        env:
+          VM_SSH_KEY: ${{ secrets.VM_SSH_KEY }}
+          VM_KNOWN_HOSTS: ${{ secrets.VM_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$VM_SSH_KEY" > ~/.ssh/id_ed25519 && chmod 600 ~/.ssh/id_ed25519
+          printf '%s\n' "$VM_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          cat >> ~/.ssh/config <<CFG
+          Host vm
+            HostName ${{ secrets.VM_HOST }}
+            User ${{ secrets.VM_USER }}
+            IdentityFile ~/.ssh/id_ed25519
+            StrictHostKeyChecking yes
+          CFG
+
+      - name: Run ${{ env.ACTION }} on the VM
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | \
+            ssh vm "docker login ghcr.io -u ${{ github.actor }} --password-stdin" >/dev/null || true
+          ssh vm "bash /opt/modelroute/current/deploy/scripts/retrain.sh $ACTION" | tee retrain.log
+          ssh vm "docker logout ghcr.io" >/dev/null 2>&1 || true
+
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo "### Router $ACTION"
+            echo '```'
+            tail -n 40 retrain.log 2>/dev/null || echo "no output"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

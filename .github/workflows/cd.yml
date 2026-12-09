@@ -1,0 +1,134 @@
+# CD: deploy to the VM after CI passes on main, smoke test, roll back on failure.
+#
+# Needs the GitHub environment "production" with:
+#   secrets  VM_HOST, VM_USER, VM_SSH_KEY, VM_KNOWN_HOSTS,
+#            COREBANK_API_KEY, POSTGRES_PASSWORD, GRAFANA_ADMIN_PASSWORD,
+#            GROQ_API_KEY (optional), GEMINI_API_KEY (optional)
+#   vars     DOMAIN (e.g. 13-50-1-2.sslip.io)
+# See docs/deployment.md.
+name: CD
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Commit SHA to deploy (its images must exist in GHCR). Empty = this branch's HEAD."
+        required: false
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  deploy:
+    name: Deploy to VM
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment:
+      name: production
+      url: https://${{ vars.DOMAIN }}
+    env:
+      TAG: ${{ inputs.tag || github.event.workflow_run.head_sha || github.sha }}
+      APP_DIR: /opt/modelroute
+      DOMAIN: ${{ vars.DOMAIN }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.TAG }}
+
+      - name: Set up SSH
+        env:
+          VM_SSH_KEY: ${{ secrets.VM_SSH_KEY }}
+          VM_KNOWN_HOSTS: ${{ secrets.VM_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$VM_SSH_KEY" > ~/.ssh/id_ed25519 && chmod 600 ~/.ssh/id_ed25519
+          printf '%s\n' "$VM_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          cat >> ~/.ssh/config <<CFG
+          Host vm
+            HostName ${{ secrets.VM_HOST }}
+            User ${{ secrets.VM_USER }}
+            IdentityFile ~/.ssh/id_ed25519
+            StrictHostKeyChecking yes
+            ServerAliveInterval 30
+          CFG
+          ssh vm 'docker version --format "VM docker {{.Server.Version}}"'
+
+      - name: Upload release ${{ env.TAG }}
+        run: |
+          ssh vm "mkdir -p $APP_DIR/releases/$TAG $APP_DIR/shared"
+          git archive --format=tar HEAD | ssh vm "tar -x -C $APP_DIR/releases/$TAG"
+
+      - name: Write secrets to the VM (shared/.env)
+        env:
+          COREBANK_API_KEY: ${{ secrets.COREBANK_API_KEY }}
+          POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+          GRAFANA_ADMIN_PASSWORD: ${{ secrets.GRAFANA_ADMIN_PASSWORD }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          {
+            echo "DOMAIN=$DOMAIN"
+            echo "IMAGE_PREFIX=ghcr.io/${GITHUB_REPOSITORY,,}"
+            echo "COREBANK_API_KEY=$COREBANK_API_KEY"
+            echo "COREBANK_DEMO_MODE=true"
+            echo "POSTGRES_USER=modelroute"
+            echo "POSTGRES_PASSWORD=$POSTGRES_PASSWORD"
+            echo "POSTGRES_DB=modelroute"
+            echo "GRAFANA_ADMIN_USER=admin"
+            echo "GRAFANA_ADMIN_PASSWORD=$GRAFANA_ADMIN_PASSWORD"
+            echo "GROQ_API_KEY=$GROQ_API_KEY"
+            echo "GEMINI_API_KEY=$GEMINI_API_KEY"
+          } | ssh vm "umask 077 && cat > $APP_DIR/shared/.env"
+
+      - name: Deploy
+        id: deploy
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | \
+            ssh vm "docker login ghcr.io -u ${{ github.actor }} --password-stdin" >/dev/null
+          ssh vm "bash $APP_DIR/releases/$TAG/deploy/scripts/deploy.sh $TAG"
+
+      - name: Log out of GHCR on the VM
+        if: always()
+        run: ssh vm "docker logout ghcr.io" >/dev/null 2>&1 || true
+
+      - name: Smoke test https://${{ vars.DOMAIN }}
+        id: smoke
+        env:
+          EXPECT_VERSION: ${{ env.TAG }}
+        run: bash scripts/smoke_test.sh "https://$DOMAIN"
+
+      - name: Roll back
+        if: failure() && steps.deploy.outcome != 'skipped'
+        run: |
+          echo "::error::Deploy or smoke test failed for $TAG - rolling back"
+          if ssh vm "bash $APP_DIR/current/deploy/scripts/rollback.sh"; then
+            RETRIES=12 bash scripts/smoke_test.sh "https://$DOMAIN" \
+              && echo "Rolled back to the previous release; it passes the smoke test." \
+                   >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::error::Rollback failed (no previous release?)"
+          fi
+          exit 1
+
+      - name: Summary
+        if: success()
+        run: |
+          {
+            echo "### Deployed \`$TAG\`"
+            echo "- App: https://$DOMAIN"
+            echo "- API health: https://$DOMAIN/health"
+            echo "- Grafana: https://$DOMAIN/grafana/"
+          } >> "$GITHUB_STEP_SUMMARY"
