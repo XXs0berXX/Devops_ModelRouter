@@ -26,9 +26,9 @@ main green ──► CD ─► upload release ─► write .env ─► pull + up
 
 | | |
 |---|---|
-| Cloud | AWS EC2, region ap-south-1 (Mumbai) |
-| Size | 4 vCPU / 16 GiB, 60 GB gp3, Ubuntu 24.04 |
-| Address | Elastic IP; `DOMAIN=<ip-with-dashes>.sslip.io` gives a hostname with no DNS setup |
+| Cloud | AWS EC2 `i-09c9a303f8c3e2b14` (`modelroute-vm`), region ap-south-1 (Mumbai) |
+| Size | **m7i-flex.large** (2 vCPU / 8 GiB + 4 GiB swap), 40 GB encrypted gp3, Ubuntu 24.04 |
+| Address | Elastic IP `13.205.211.240` → **https://13-205-211-240.sslip.io** (sslip.io maps the name to the IP, so no DNS setup) |
 | Firewall | Security group: 80/443 TCP, 443 UDP (HTTP/3), 22 (key-only SSH, fail2ban) |
 | Setup | `deploy/cloud-init.yaml` as user data: Docker, `deploy` user, swap, SSH hardening |
 | HTTPS | Caddy gets and renews a Let's Encrypt certificate for `DOMAIN` |
@@ -45,6 +45,23 @@ Layout on the VM:
 
 Compose project name is fixed (`modelroute`), so volumes (Postgres, MLflow, Ollama
 models, corebank DB) survive every release.
+
+### Why 8 GiB and not 16 GiB (yet)
+
+The AWS account is on the Free Plan (credits, expiring 2027-04), which only allows
+free-tier instance types; m7i-flex.large is the largest. It runs the full stack, with
+Ollama limited to one loaded model at a time. For the final demo, upgrade the account
+to a paid plan and resize to **m6a.xlarge** (4 vCPU / 16 GiB, ~USD 0.111/h in Mumbai,
+non-burstable, so good for CPU inference):
+
+```bash
+aws ec2 stop-instances --instance-ids i-09c9a303f8c3e2b14
+aws ec2 wait instance-stopped --instance-ids i-09c9a303f8c3e2b14
+aws ec2 modify-instance-attribute --instance-id i-09c9a303f8c3e2b14 --instance-type '{"Value":"m6a.xlarge"}'
+aws ec2 start-instances --instance-ids i-09c9a303f8c3e2b14
+```
+
+The Elastic IP, domain, certificate and all volumes survive the resize.
 
 ## GitHub configuration
 

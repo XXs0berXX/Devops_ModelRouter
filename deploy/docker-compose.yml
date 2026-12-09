@@ -130,6 +130,8 @@ services:
     environment:
       OLLAMA_KEEP_ALIVE: 30m
       OLLAMA_NUM_PARALLEL: "2"
+      # 1 keeps the text and vision models from both sitting in RAM on an 8 GB VM.
+      OLLAMA_MAX_LOADED_MODELS: ${OLLAMA_MAX_LOADED_MODELS:-1}
     volumes:
       - ollama-models:/root/.ollama
     healthcheck:
