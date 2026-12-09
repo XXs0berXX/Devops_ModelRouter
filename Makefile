@@ -85,8 +85,8 @@ ps: ## Show service status and health
 build: deploy/.env ## Build all service images
 	$(DEV) build
 
-models: deploy/.env ## Pull Ollama models (the only time Ollama touches the internet)
-	$(DEV) --profile setup run --rm ollama-pull
+models: deploy/.env ## Download models in deploy/ollama-models.txt that are missing
+	COMPOSE="$(DEV)" bash deploy/scripts/sync-models.sh
 
 seed: ## Re-seed the mock bank with fresh synthetic data
 	$(DEV) exec corebank python -m app.seed --reset

@@ -137,8 +137,10 @@ services:
     deploy:
       resources: { limits: { memory: 8g } }
 
-  # One-off model download: `make models`. The only time Ollama's volume is filled
-  # from the internet; the serving container above never has internet access.
+  # One-off model download, driven by deploy/ollama-models.txt through
+  # deploy/scripts/sync-models.sh (CD runs it after every deploy; `make models` locally).
+  # The only time Ollama's volume is filled from the internet; the serving container
+  # above never has internet access.
   ollama-pull:
     image: ollama/ollama:0.40.20
     profiles: [setup]
@@ -149,7 +151,7 @@ services:
     command:
       - >-
         ollama serve & sleep 5 &&
-        for m in ${OLLAMA_MODELS:-qwen2.5:3b qwen2.5vl:3b}; do ollama pull $$m || exit 1; done
+        for m in ${OLLAMA_MODELS:-}; do ollama pull $$m || exit 1; done
 
   chromadb:
     <<: *hardening
