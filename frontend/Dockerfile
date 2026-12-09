@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1.7
 # Streamlit frontend (customer chat + agent console). Non-root with a health check.
-FROM python:3.11-slim
+FROM python:3.13-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
