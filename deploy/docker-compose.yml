@@ -49,15 +49,11 @@ services:
 
   egress-proxy:
     <<: *hardening
-    image: ubuntu/squid:7.2-26.04_stable
-    volumes:
-      - ./egress-proxy/squid.conf:/etc/squid/squid.conf:ro
+    image: ${IMAGE_PREFIX:-modelroute}/egress-proxy:${TAG:-dev}
+    build: ./egress-proxy
+    read_only: true
+    tmpfs: [/tmp, /var/run/squid, /var/cache/squid]
     networks: [llm-egress, egress]
-    healthcheck:
-      test: ["CMD-SHELL", "squidclient -h 127.0.0.1 -p 3128 mgr:info >/dev/null 2>&1 || bash -c '</dev/tcp/127.0.0.1/3128'"]
-      interval: 30s
-      timeout: 5s
-      retries: 3
     deploy:
       resources: { limits: { memory: 256m } }
 
@@ -91,7 +87,7 @@ services:
       corebank: { condition: service_healthy }
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }
-      egress-proxy: { condition: service_started }
+      egress-proxy: { condition: service_healthy }
     deploy:
       resources: { limits: { memory: 1g } }
 

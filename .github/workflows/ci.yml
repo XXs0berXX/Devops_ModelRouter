@@ -74,9 +74,10 @@ jobs:
       - name: Detect services
         id: detect
         run: |
-          # Images: every top-level dir with a Dockerfile. Tests: python projects with tests/.
-          images=$(git ls-files '*/Dockerfile' | xargs -n1 dirname | grep -v / | sort -u \
-                   | jq -R . | jq -sc .)
+          # Images: every top-level dir with a Dockerfile, plus deploy/egress-proxy.
+          # Tests: python projects with tests/.
+          images=$( (git ls-files '*/Dockerfile' | xargs -n1 dirname | grep -v /;
+                     echo deploy/egress-proxy) | sort -u | jq -R . | jq -sc .)
           test_dirs=$(for d in corebank gateway router backends; do
                         [ -d "$d/tests" ] && echo "$d"; done | jq -R . | jq -sc .)
           echo "images=$images" >> "$GITHUB_OUTPUT"
@@ -183,7 +184,7 @@ jobs:
 
   # ------------------------------------------------------------------ 5-7. build, scan, push
   build:
-    name: Build, scan & push (${{ matrix.service }})
+    name: Build, scan & push (${{ matrix.context }})
     needs: [lint, quality-gate, redteam, network-isolation]
     runs-on: ubuntu-24.04
     permissions:
@@ -193,7 +194,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        service: ${{ fromJSON(needs.lint.outputs.images) }}
+        context: ${{ fromJSON(needs.lint.outputs.images) }}
     env:
       PUSH: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
     steps:
@@ -203,23 +204,25 @@ jobs:
         id: img
         run: |
           prefix="ghcr.io/${GITHUB_REPOSITORY,,}"
-          echo "name=$prefix/${{ matrix.service }}" >> "$GITHUB_OUTPUT"
+          service=$(basename "${{ matrix.context }}")
+          echo "service=$service" >> "$GITHUB_OUTPUT"
+          echo "name=$prefix/$service" >> "$GITHUB_OUTPUT"
 
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
       - name: Build
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
-          context: ${{ matrix.service }}
+          context: ${{ matrix.context }}
           load: true
           push: false
           tags: ${{ steps.img.outputs.name }}:${{ github.sha }}
-          cache-from: type=gha,scope=${{ matrix.service }}
-          cache-to: type=gha,mode=max,scope=${{ matrix.service }}
+          cache-from: type=gha,scope=${{ steps.img.outputs.service }}
+          cache-to: type=gha,mode=max,scope=${{ steps.img.outputs.service }}
           labels: |
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.revision=${{ github.sha }}
-            org.opencontainers.image.title=modelroute-${{ matrix.service }}
+            org.opencontainers.image.title=modelroute-${{ steps.img.outputs.service }}
 
       - name: Trivy scan (fail on fixable HIGH/CRITICAL)
         run: |
@@ -239,7 +242,7 @@ jobs:
         uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         with:
           sarif_file: trivy/results.sarif
-          category: trivy-${{ matrix.service }}
+          category: trivy-${{ steps.img.outputs.service }}
 
       - name: Log in to GHCR
         if: env.PUSH == 'true'
