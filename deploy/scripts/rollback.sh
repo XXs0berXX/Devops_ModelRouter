@@ -7,12 +7,13 @@ APP=${APP_DIR:-/opt/modelroute}
 ENV_FILE="$APP/shared/.env"
 target=$(cat "$APP/previous" 2>/dev/null || true)
 
-if [ -z "$target" ] || [ ! -d "$target" ]; then
+if [ -z "$target" ] || [ ! -d "$target" ] || [ "$target" = "$APP/current" ]; then
   echo "No previous release to roll back to (first deploy?)"
   exit 1
 fi
 
-failed=$(readlink -f "$APP/current" 2>/dev/null || true)
+failed=""
+[ -L "$APP/current" ] && failed=$(readlink -f "$APP/current")
 TAG=$(basename "$target")
 echo "==> Rolling back from $(basename "${failed:-none}") to $TAG"
 

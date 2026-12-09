@@ -43,7 +43,7 @@ jobs:
           cat >> ~/.ssh/config <<CFG
           Host vm
             HostName ${{ secrets.VM_HOST }}
-            User ${{ secrets.VM_USER }}
+            User ${{ vars.VM_USER }}
             IdentityFile ~/.ssh/id_ed25519
             StrictHostKeyChecking yes
           CFG

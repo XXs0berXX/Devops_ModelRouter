@@ -25,8 +25,9 @@ echo "==> Pulling images for $TAG"
 compose pull --quiet
 
 # Remember what is running now so CD can roll back to it.
-current=$(readlink -f "$APP/current" 2>/dev/null || true)
-if [ -n "$current" ] && [ "$current" != "$RELEASE" ]; then
+current=""
+[ -L "$APP/current" ] && current=$(readlink -f "$APP/current")
+if [ -n "$current" ] && [ -d "$current" ] && [ "$current" != "$RELEASE" ]; then
   echo "$current" > "$APP/previous"
 fi
 ln -sfn "$RELEASE" "$APP/current"

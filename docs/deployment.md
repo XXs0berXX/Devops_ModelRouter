@@ -69,13 +69,13 @@ Environment **production**:
 
 | Secret | What |
 |---|---|
-| `VM_HOST`, `VM_USER` | Elastic IP and `deploy` |
+| `VM_HOST` | Elastic IP |
 | `VM_SSH_KEY` | private key of the deploy key pair |
 | `VM_KNOWN_HOSTS` | pinned host key (`ssh-keyscan <ip>`), so CD cannot be MITM'd |
 | `COREBANK_API_KEY`, `POSTGRES_PASSWORD`, `GRAFANA_ADMIN_PASSWORD` | random, generated at setup |
 | `GROQ_API_KEY`, `GEMINI_API_KEY` | add when the LLM route is ready (optional) |
 
-Variable: `DOMAIN`.
+Variables: `DOMAIN`, `VM_USER` (`deploy`; a variable, not a secret, so logs are not masked).
 
 ## Common tasks
 

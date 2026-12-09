@@ -1,7 +1,7 @@
 # Public entry point. DOMAIN comes from deploy/.env, e.g. 13-50-1-2.sslip.io.
-# Caddy gets and renews the Let's Encrypt certificate automatically.
+# Caddy gets and renews the Let's Encrypt certificate automatically
+# (an ACME account email is optional; add `email you@example.com` below if wanted).
 {
-	email {$ACME_EMAIL}
 	servers {
 		protocols h1 h2 h3
 	}

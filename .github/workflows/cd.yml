@@ -1,10 +1,10 @@
 # CD: deploy to the VM after CI passes on main, smoke test, roll back on failure.
 #
 # Needs the GitHub environment "production" with:
-#   secrets  VM_HOST, VM_USER, VM_SSH_KEY, VM_KNOWN_HOSTS,
+#   secrets  VM_HOST, VM_SSH_KEY, VM_KNOWN_HOSTS,
 #            COREBANK_API_KEY, POSTGRES_PASSWORD, GRAFANA_ADMIN_PASSWORD,
 #            GROQ_API_KEY (optional), GEMINI_API_KEY (optional)
-#   vars     DOMAIN (e.g. 13-50-1-2.sslip.io)
+#   vars     DOMAIN (e.g. 13-50-1-2.sslip.io), VM_USER (deploy)
 # See docs/deployment.md.
 name: CD
 
@@ -59,7 +59,7 @@ jobs:
           cat >> ~/.ssh/config <<CFG
           Host vm
             HostName ${{ secrets.VM_HOST }}
-            User ${{ secrets.VM_USER }}
+            User ${{ vars.VM_USER }}
             IdentityFile ~/.ssh/id_ed25519
             StrictHostKeyChecking yes
             ServerAliveInterval 30
