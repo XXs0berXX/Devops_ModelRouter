@@ -36,11 +36,16 @@ fmt: $(VENV)/.done ## Auto-fix lint issues and format
 	$(BIN)/ruff check --fix .
 	$(BIN)/ruff format .
 
+# Each service is its own Python project (each has an `app` package), so tests run
+# per service directory.
+TEST_DIRS := $(foreach d,corebank gateway router backends,$(if $(wildcard $(d)/tests),$(d)))
+
 test: $(VENV)/.done ## Unit + integration tests (cloud LLM mocked)
-	$(BIN)/pytest -m "not network and not redteam" corebank gateway tests
+	@set -e; for d in $(TEST_DIRS); do echo "== $$d"; (cd $$d && ../$(BIN)/pytest); done
+	@if ls tests/integration/test_*.py >/dev/null 2>&1; then $(BIN)/pytest tests/integration; fi
 
 test-corebank: $(VENV)/.done ## Only the mock core-banking tests
-	$(BIN)/pytest corebank
+	cd corebank && ../$(BIN)/pytest
 
 redteam: $(VENV)/.done ## PII red-team suite (zero raw PII may leave)
 	$(BIN)/pytest -m redteam tests/redteam
