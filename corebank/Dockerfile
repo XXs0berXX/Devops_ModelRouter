@@ -21,6 +21,7 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir --upgrade pip \
  && pip install --no-cache-dir -r requirements.txt \
  && pip uninstall -y setuptools wheel \
+ && rm -rf /usr/local/lib/python3*/ensurepip \
  && groupadd --system --gid 10001 app \
  && useradd --system --uid 10001 --gid app --home-dir /srv --shell /usr/sbin/nologin app \
  && mkdir -p /data && chown app:app /data
