@@ -64,6 +64,9 @@ jobs:
       - name: ShellCheck
         run: shellcheck --severity=warning $(git ls-files '*.sh')
 
+      - name: Validate Ollama model list
+        run: bash deploy/scripts/sync-models.sh --check
+
       - name: Validate Caddyfile
         run: |
           docker run --rm -e DOMAIN=example.com -v "$PWD/deploy/caddy:/etc/caddy:ro" \

@@ -111,7 +111,8 @@ jobs:
         run: bash scripts/smoke_test.sh "https://$DOMAIN"
 
       - name: Roll back
-        if: failure() && steps.deploy.outcome != 'skipped'
+        # Only for a broken app; a model download problem below does not roll back.
+        if: failure() && (steps.deploy.outcome == 'failure' || steps.smoke.outcome == 'failure')
         run: |
           echo "::error::Deploy or smoke test failed for $TAG - rolling back"
           if ssh vm "bash $APP_DIR/current/deploy/scripts/rollback.sh"; then
@@ -122,6 +123,11 @@ jobs:
             echo "::error::Rollback failed (no previous release?)"
           fi
           exit 1
+
+      - name: Sync Ollama models (deploy/ollama-models.txt)
+        id: models
+        timeout-minutes: 20
+        run: ssh vm "bash $APP_DIR/current/deploy/scripts/sync-models.sh"
 
       - name: Summary
         if: success()

@@ -1,0 +1,11 @@
+# Ollama models for the on-prem SLM and vision routes.
+#
+# Add a model by adding a line and merging the PR: after the next deploy, CD
+# downloads any model listed here that the VM does not have yet. Removing a line
+# does NOT delete the model from the VM (that stays a manual decision).
+#
+# Names as on https://ollama.com/library, with a tag (e.g. qwen2.5:3b).
+# Mind the VM: 8 GB RAM / 40 GB disk, and only one model is loaded at a time.
+
+qwen2.5:3b      # SLM route: account queries, intent + detail extraction
+qwen2.5vl:3b    # Vision route: CNIC and utility bill photos

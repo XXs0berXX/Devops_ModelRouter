@@ -89,13 +89,16 @@ commit SHA in `tag` (its images must already be in GHCR).
 ssh deploy@<ip> /opt/modelroute/current/deploy/scripts/rollback.sh
 ```
 
-**First-time model download on the VM** (the only time Ollama touches the internet):
-```bash
-ssh deploy@<ip>
-cd /opt/modelroute/current/deploy
-TAG=$(basename $(readlink -f /opt/modelroute/current)) \
-  docker compose -p modelroute --env-file ../../../shared/.env --profile setup run --rm ollama-pull
-```
+**Add an Ollama model**: add a line to `deploy/ollama-models.txt` (e.g. `llama3.2:3b`)
+and merge the PR. CI checks the name format; after the deploy, CD runs
+`deploy/scripts/sync-models.sh` on the VM, which downloads only the models that are
+missing, through the one-off `ollama-pull` container (the serving Ollama container never
+gets internet access). It refuses to download with less than 10 GB free disk, and a
+failed download marks the CD run red **without** rolling back the app. Removing a line
+does not delete the model; to free space, run
+`docker compose -p modelroute exec ollama ollama rm <model>` on the VM.
+
+To run the sync by hand on the VM: `bash /opt/modelroute/current/deploy/scripts/sync-models.sh`.
 
 **Prove network isolation on the live VM** (good for the demo):
 ```bash
