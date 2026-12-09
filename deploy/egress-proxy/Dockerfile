@@ -3,7 +3,8 @@
 FROM alpine:3.24
 
 # hadolint ignore=DL3018
-RUN apk add --no-cache squid \
+RUN apk upgrade --no-cache \
+ && apk add --no-cache squid \
  && mkdir -p /var/cache/squid /var/run/squid \
  && chown -R squid:squid /var/cache/squid /var/run/squid
 
