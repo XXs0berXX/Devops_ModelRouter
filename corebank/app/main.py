@@ -217,7 +217,7 @@ def lookup_customer(
     given = [(k, v) for k, v in (("cnic", cnic), ("phone", phone), ("account_no", account_no)) if v]
     if len(given) != 1:
         raise HTTPException(
-            status.HTTP_400_BAD_REQUEST, "Give exactly one of cnic, phone, " "account_no"
+            status.HTTP_400_BAD_REQUEST, "Give exactly one of cnic, phone, account_no"
         )
     key, value = given[0]
     if key == "account_no":
@@ -278,7 +278,7 @@ def list_transfers(
 ) -> list[Transfer]:
     _get_customer(conn, customer_id, scope)
     rows = conn.execute(
-        "SELECT * FROM transfers WHERE customer_id=? ORDER BY created_at DESC" " LIMIT ?",
+        "SELECT * FROM transfers WHERE customer_id=? ORDER BY created_at DESC LIMIT ?",
         (customer_id, limit),
     ).fetchall()
     return [_transfer(r) for r in rows]
@@ -310,7 +310,7 @@ def list_transactions(
 ) -> list[Transaction]:
     _get_account(conn, account_no, scope)
     rows = conn.execute(
-        "SELECT * FROM transactions WHERE account_no=? ORDER BY ts DESC, id DESC" " LIMIT ?",
+        "SELECT * FROM transactions WHERE account_no=? ORDER BY ts DESC, id DESC LIMIT ?",
         (account_no, limit),
     ).fetchall()
     return [
@@ -424,7 +424,7 @@ def _check_transfer_allowed(
     if acc["status"] != "active":
         raise HTTPException(status.HTTP_409_CONFLICT, f"Account is {acc['status']}")
     if acc["balance_paisa"] < amount_paisa:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Insufficient balance")
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Insufficient balance")
     today = datetime.now(UTC).date().isoformat()
     sent_today = conn.execute(
         "SELECT COALESCE(SUM(amount_paisa),0) FROM transfers WHERE from_account=?"
@@ -433,8 +433,8 @@ def _check_transfer_allowed(
     ).fetchone()[0]
     if sent_today + amount_paisa > settings.daily_transfer_limit_pkr * 100:
         raise HTTPException(
-            status.HTTP_422_UNPROCESSABLE_ENTITY,
-            f"Daily transfer limit of PKR {settings.daily_transfer_limit_pkr:,}" " exceeded",
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            f"Daily transfer limit of PKR {settings.daily_transfer_limit_pkr:,} exceeded",
         )
     return acc
 
@@ -450,10 +450,10 @@ def create_transfer(body: TransferRequest, conn: DB, scope: Scope, settings: Con
     acc = _get_account(conn, body.from_account, scope)
     iban = body.to_iban.replace(" ", "").upper()
     if not is_valid_iban(iban):
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Invalid IBAN")
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Invalid IBAN")
     if iban == acc["iban"]:
         raise HTTPException(
-            status.HTTP_422_UNPROCESSABLE_ENTITY, "Cannot transfer to the same account"
+            status.HTTP_422_UNPROCESSABLE_CONTENT, "Cannot transfer to the same account"
         )
     amount_paisa = round(body.amount * 100)
     _check_transfer_allowed(conn, settings, body.from_account, amount_paisa)
@@ -549,7 +549,7 @@ def _do_block_card(conn, settings, p: dict) -> tuple[str, dict]:
 def _do_unblock_card(conn, settings, p: dict) -> tuple[str, dict]:
     card = conn.execute("SELECT * FROM cards WHERE id=?", (p["card_id"],)).fetchone()
     conn.execute(
-        "UPDATE cards SET status='active', blocked_reason=NULL, blocked_at=NULL" " WHERE id=?",
+        "UPDATE cards SET status='active', blocked_reason=NULL, blocked_at=NULL WHERE id=?",
         (p["card_id"],),
     )
     return (
@@ -693,8 +693,7 @@ def sms_outbox(
     if not settings.demo_mode:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Not found")
     rows = conn.execute(
-        "SELECT phone, message, created_at FROM sms_outbox WHERE phone=?"
-        " ORDER BY id DESC LIMIT ?",
+        "SELECT phone, message, created_at FROM sms_outbox WHERE phone=? ORDER BY id DESC LIMIT ?",
         (phone, limit),
     ).fetchall()
     return [SMS(**dict(r)) for r in rows]
