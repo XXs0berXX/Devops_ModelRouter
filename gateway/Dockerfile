@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1.7
 # ModelRoute gateway. Non-root with a health check. Outbound internet is only
 # possible through the egress proxy (HTTPS_PROXY), set in deploy/docker-compose.yml.
-FROM python:3.11-slim
+FROM python:3.13-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
