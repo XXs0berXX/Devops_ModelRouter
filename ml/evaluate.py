@@ -32,7 +32,9 @@ from metrics import evaluate
 def build_and_train() -> None:
     """Fresh data + the default candidate (CI has no DVC remote or MLflow server)."""
     import collect_banking77
+    import collect_bitext
     import collect_cfpb
+    import collect_clinc
     import gen_handoff
     import gen_rag_questions
     import label
@@ -43,6 +45,8 @@ def build_and_train() -> None:
     print("no trained model found: building data and training the default candidate")
     collect_banking77.main()
     collect_cfpb.main(["--allow-fail"])
+    collect_clinc.main()
+    collect_bitext.main()
     gen_rag_questions.main()
     gen_handoff.main()
     label.main()

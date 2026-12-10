@@ -1,6 +1,6 @@
 """Stage: merge all labelled sources into one table.
 
-Sources: Banking77, CFPB complaints, RAG questions, handoff examples, and the
+Sources: Banking77, CFPB complaints, CLINC150, Bitext, RAG questions, handoff examples, and the
 feedback corrections exported by retrain.py (data/feedback/corrections.csv).
 Corrections from agents override any earlier label for the same text.
 Output: data/labelled.csv  (text, route, source, intent)
@@ -11,7 +11,14 @@ from __future__ import annotations
 import pandas as pd
 from common import CORRECTIONS, INTERIM, LABELLED, ensure_dirs, normalize
 
-SOURCES = ["banking77.csv", "cfpb.csv", "rag_questions.csv", "handoff.csv"]
+SOURCES = [
+    "banking77.csv",
+    "cfpb.csv",
+    "clinc.csv",
+    "bitext.csv",
+    "rag_questions.csv",
+    "handoff.csv",
+]
 
 
 def main() -> None:

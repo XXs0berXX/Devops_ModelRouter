@@ -12,6 +12,18 @@ stages:
     params: [seed, data.cfpb_n, data.max_chars]
     outs: [data/interim/cfpb.csv]
 
+  collect_clinc:
+    cmd: python collect_clinc.py
+    deps: [collect_clinc.py, route_map.py]
+    params: [seed, data.clinc_per_intent, data.clinc_oos_n]
+    outs: [data/interim/clinc.csv]
+
+  collect_bitext:
+    cmd: python collect_bitext.py
+    deps: [collect_bitext.py, route_map.py]
+    params: [seed, data.bitext_per_intent, data.min_chars, data.max_chars]
+    outs: [data/interim/bitext.csv]
+
   gen_rag_questions:
     cmd: python gen_rag_questions.py
     deps: [gen_rag_questions.py, data/seeds/rag_topics.yaml]
@@ -30,6 +42,8 @@ stages:
       - label.py
       - data/interim/banking77.csv
       - data/interim/cfpb.csv
+      - data/interim/clinc.csv
+      - data/interim/bitext.csv
       - data/interim/rag_questions.csv
       - data/interim/handoff.csv
       - data/feedback/corrections.csv

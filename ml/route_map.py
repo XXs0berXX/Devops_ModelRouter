@@ -93,3 +93,55 @@ BANKING77_ROUTE_MAP = {
 }
 
 assert len(BANKING77_ROUTE_MAP) == 77, len(BANKING77_ROUTE_MAP)
+
+# CLINC150 ("plus" config): only the banking / credit-card intents that map cleanly.
+# Left out on purpose: bill_balance, bill_due, pay_bill (utility bills), routing (US routing
+# numbers), credit_score, improve_credit_score, min_payment, expiration_date (Banking77 puts
+# card expiry under rag, CLINC means "when does MY card expire"), direct_deposit.
+# Out-of-scope queries ("oos") go to handoff: the bot cannot act on them.
+CLINC150_ROUTE_MAP = {
+    # slm: actions and lookups on the customer's own account/card
+    "freeze_account": "slm",
+    "report_lost_card": "slm",
+    "pin_change": "slm",
+    "card_declined": "slm",
+    "transfer": "slm",
+    "balance": "slm",
+    "transactions": "slm",
+    "spending_history": "slm",
+    "new_card": "slm",
+    "damaged_card": "slm",
+    "replacement_card_duration": "slm",
+    "order_checks": "slm",
+    "application_status": "slm",
+    "credit_limit_change": "slm",
+    # rag: product terms and rates
+    "interest_rate": "rag",
+    "apr": "rag",
+    "international_fees": "rag",
+    "redeem_rewards": "rag",
+    "exchange_rate": "rag",
+    # handoff: fraud, blocked account, out of scope
+    "report_fraud": "handoff",
+    "account_blocked": "handoff",
+    "oos": "handoff",
+}
+
+# Bitext retail banking: loan, mortgage, password, find_* and create_account are left out.
+BITEXT_ROUTE_MAP = {
+    "human_agent": "handoff",
+    "customer_service": "handoff",
+    "close_account": "handoff",
+    "dispute_ATM_withdrawal": "llm",
+    "recover_swallowed_card": "llm",
+    "check_fees": "rag",
+    "check_card_annual_fee": "rag",
+    "activate_card": "slm",
+    "activate_card_international_usage": "slm",
+    "block_card": "slm",
+    "cancel_card": "slm",
+    "check_current_balance_on_card": "slm",
+    "check_recent_transactions": "slm",
+    "make_transfer": "slm",
+    "cancel_transfer": "slm",
+}

@@ -1,7 +1,8 @@
 # syntax=docker/dockerfile:1.7
 # Router trainer: a one-off job run by deploy/scripts/retrain.sh (retrain | promote).
 # On the VM it sits on the internal network with no internet, so the public base data
-# (Banking77, CFPB, generated RAG/handoff messages) is downloaded at build time, in CI.
+# (Banking77, CLINC150, Bitext, generated RAG/handoff messages) is downloaded at build
+# time, in CI.
 FROM python:3.11-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -34,8 +35,11 @@ COPY . .
 # Bake the base dataset into the image (read-only at run time).
 RUN python collect_banking77.py \
  && python collect_cfpb.py --allow-fail \
+ && python collect_clinc.py \
+ && python collect_bitext.py \
  && python gen_rag_questions.py \
  && python gen_handoff.py \
+ && rm -f data/raw/bitext_retail_banking.csv \
  && rm -rf reports models data/processed data/labelled.csv
 
 # Labels, splits, models, reports and feedback corrections live on the ml-data volume.

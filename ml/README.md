@@ -10,7 +10,8 @@ vision backend by input type. The router only returns probabilities; the gateway
 ```bash
 pip install -r ml/requirements.txt -r ml/requirements-extra.txt
 cd ml
-python collect_banking77.py && python collect_cfpb.py && python gen_rag_questions.py \
+python collect_banking77.py && python collect_cfpb.py && python collect_clinc.py \
+  && python collect_bitext.py && python gen_rag_questions.py \
   && python gen_handoff.py && python label.py && python validate.py && python split.py
 python train.py                 # deployable candidates; runs go to ./mlruns
 python train.py --only embed_lr tfidf_lgbm   # experiments for the comparison
@@ -24,7 +25,9 @@ With DVC: `dvc init --subdir` once, then `dvc repro` runs all of the above.
 | Stage | Script | Output |
 |---|---|---|
 | collect_banking77 | `collect_banking77.py`, intent → route in `route_map.py`, 40 per intent | `data/interim/banking77.csv` |
-| collect_cfpb | `collect_cfpb.py`, first 1–3 sentences, ≤400 chars | `data/interim/cfpb.csv` |
+| collect_cfpb | `collect_cfpb.py`, off by default (see below) | `data/interim/cfpb.csv` |
+| collect_clinc | `collect_clinc.py`, mapped CLINC150 banking intents + out-of-scope → handoff | `data/interim/clinc.csv` |
+| collect_bitext | `collect_bitext.py`, mapped Bitext retail-banking intents, 40 per intent | `data/interim/bitext.csv` |
 | gen_rag_questions | `gen_rag_questions.py` + `data/seeds/rag_topics.yaml` | `data/interim/rag_questions.csv` |
 | gen_handoff | `gen_handoff.py` + `data/seeds/handoff_seeds.yaml` | `data/interim/handoff.csv` |
 | label | `label.py` (+ `data/feedback/corrections.csv`) | `data/labelled.csv` |
@@ -33,8 +36,10 @@ With DVC: `dvc init --subdir` once, then `dvc repro` runs all of the above.
 | train | `train.py`, every candidate is an MLflow run, τ chosen on val | `models/router/`, `reports/train_metrics.json` |
 | evaluate | `evaluate.py --output …` | `reports/metrics.json` |
 
-**Team test set:** everyone adds 20 messages to `data/team/test_messages.csv`
-(`text,route,author`). Never trained on. Delete the 4 example rows once real ones are in.
+**Team test set (frozen):** `data/team/test_messages.csv` holds 100 hand-written messages,
+25 per route, in six styles (`author` = `style:…`). Never edit it, never train on it, and
+don't read it while writing training data: it is the fixed yardstick across experiments.
+`split.py` removes any training row that matches one of its messages.
 
 **CFPB (disabled, `data.cfpb_n: 0`):** the CFPB search API and live bulk file no longer
 publish complaint narratives; they are only in the CFPB's
@@ -54,6 +59,35 @@ CFPB rows too, which are easy to recognise.
 | team test llm F1 (precision / recall) | 0.772 (0.69 / 0.88) | 0.640 (0.48 / 0.96) |
 | test split macro-F1 | 0.899 | 0.909 |
 
+## Public data and licences
+
+| Source | Licence | Rows used (params.yaml) | Mapping |
+|---|---|---|---|
+| [Banking77](https://github.com/PolyAI-LDN/task-specific-datasets) (PolyAI) | CC BY 4.0 | 40 per intent (`banking77_per_intent`) | `BANKING77_ROUTE_MAP` |
+| [CLINC150](https://huggingface.co/datasets/clinc/clinc_oos), config `plus` (Larson et al., 2019) | CC BY 3.0 | 40 per mapped intent + 150 out-of-scope (`clinc_per_intent`, `clinc_oos_n`) | `CLINC150_ROUTE_MAP` |
+| [Bitext retail banking](https://huggingface.co/datasets/bitext/Bitext-retail-banking-llm-chatbot-training-dataset) (Bitext Innovations) | CDLA-Sharing 1.0 | 40 per mapped intent (`bitext_per_intent`) | `BITEXT_ROUTE_MAP` |
+| [CFPB complaint narratives archive](https://www.consumerfinance.gov/foia-requests/foia-electronic-reading-room/cfpb-consumer-complaint-database-narratives-archive/) | US government work (public domain) | off (`cfpb_n: 0`) | all → llm |
+
+CLINC150 and Bitext are downloaded on first use and cached in `data/raw/` (not committed).
+Only customer messages are used (Bitext's generated answers are ignored). Bitext marks some
+inserted words as `<word>`; the brackets are removed. Setting a row-count param to 0 turns
+a source off.
+
+**Which sources to keep** is decided by `select_sources.py`: 5-fold cross-validation on
+train + val only (never the test split or team set). Each variant trains on its own sources
+and is scored on the same held-out rows from every source; each run is logged to MLflow.
+Rule: best out-of-fold macro-F1 on all rows, unless macro-F1 on the base rows drops by
+more than 0.01. Result (`reports/source_selection.json`, mean of both deployable candidates):
+
+| variant | all rows | base rows | Bitext rows | CLINC150 rows |
+|---|---|---|---|---|
+| base | 0.803 | 0.913 | 0.612 | 0.496 |
+| + Bitext | 0.842 | 0.911 | 0.986 | 0.500 |
+| + CLINC150 | 0.875 | 0.906 | 0.689 | 0.870 |
+| **+ both (kept)** | **0.902** | 0.903 | 0.984 | 0.868 |
+
+Both are kept. The cost on base rows (−0.010) is right at the limit. CLINC150 also helps
+on Bitext's phrasing (0.61 → 0.69), which it never saw.
 **τ:** the lowest threshold ≥ `train.min_tau` (0.50) where messages with confidence ≥ τ
 are routed correctly ≥ 95% of the time on val. Saved in `models/router/meta.json` and as
 the MLflow model-version tag `tau`. Zarmeen copies it into `policies/policy.yaml`.

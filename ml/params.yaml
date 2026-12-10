@@ -5,6 +5,9 @@ data:
   banking77_url_test: https://raw.githubusercontent.com/PolyAI-LDN/task-specific-datasets/master/banking_data/test.csv
   banking77_per_intent: 40   # 77 x 40 = 3,080 rows, plan target is 3-4k in total; null = all 13k
   cfpb_n: 0            # CFPB complaints to use; 0 = disabled (hurt the team test set, see README)
+  clinc_per_intent: 40 # CLINC150 rows per mapped banking intent (route_map.py); 0 = off
+  clinc_oos_n: 150     # CLINC150 out-of-scope queries -> handoff; 0 = off
+  bitext_per_intent: 40  # Bitext retail-banking rows per mapped intent; 0 = off
   rag_n: 200           # template RAG questions
   handoff_n: 420       # generated handoff rows; + 80 Banking77 = 500 before CLINC/Bitext
   min_chars: 1         # handoff has real one-word messages like "hi" and "?"
