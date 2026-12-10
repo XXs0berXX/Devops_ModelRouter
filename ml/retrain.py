@@ -4,11 +4,15 @@ Runs on the VM in the trainer container (deploy/scripts/retrain.sh retrain), ins
 isolated network: the base data is baked into the image, feedback comes from Postgres,
 models go to the MLflow server. Locally it works the same with a CSV export.
 
-  1. read feedback (agent route corrections, thumbs up); mask PII; append the new labels
-     to corrections.csv (in ML_STATE_DIR, so they pile up across runs)
-  2. label -> validate -> split -> train
-  3. evaluate against @production and apply quality_gate.yaml
-  4. passed: register as @challenger (gateway runs it in shadow; promote.py decides).
+  1. read feedback (agent route corrections, thumbs up); mask PII
+  2. screen: a label that disagrees with @production when production is very sure
+     (confidence > retrain.screen_confidence) goes to data/feedback/review_<time>.csv for
+     a second human check instead of training; the rest is appended to corrections.csv
+     (in ML_STATE_DIR, so labels pile up across runs)
+  3. label -> validate -> split -> train
+  4. evaluate against @production and apply quality_gate.yaml, plus a behaviour check:
+     the challenger must pass every behaviour.py case that @production passes
+  5. passed: register as @challenger (gateway runs it in shadow; promote.py decides).
      The very first model also becomes @production, so the gateway has one to load.
      failed: nothing is registered, and this run's labels are taken back out of
      corrections.csv into data/feedback/rejected_<time>.csv for review.
@@ -33,6 +37,7 @@ import evaluate
 import gate
 import label
 import model_io
+import numpy as np
 import pandas as pd
 import split
 import tracking
@@ -52,6 +57,7 @@ from common import (
 from feedback_io import FEEDBACK_SQL, mask_pii, read
 
 FEEDBACK_COLUMNS = {"text", "predicted_route", "corrected_route", "thumbs"}
+STAMP = time.strftime("%Y%m%d-%H%M%S")  # one per run: review_ and rejected_ files match
 
 
 def new_labels(fb: pd.DataFrame, use_thumbs_up: bool) -> tuple[pd.DataFrame, dict]:
@@ -88,6 +94,24 @@ def append_corrections(new: pd.DataFrame) -> int:
     return len(both) - len(old)
 
 
+def screen_labels(
+    new: pd.DataFrame, production: model_io.LoadedModel | None, min_confidence: float | None
+) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Split new labels into (train on these, hold for review). Held: @production routes the
+    message elsewhere with confidence > min_confidence. Either the agent slipped or
+    production is confidently wrong; one more human look decides, not the next retrain."""
+    if production is None or min_confidence is None or new.empty:
+        return new, new.iloc[0:0]
+    proba = production.predict_proba(new["text"])
+    pred = np.asarray(production.classes)[proba.argmax(axis=1)]
+    conf = proba.max(axis=1)
+    held = (conf > min_confidence) & (pred != new["route"].to_numpy())
+    review = new[held].assign(
+        production_route=pred[held], production_confidence=np.round(conf[held], 3)
+    )
+    return new[~held], review
+
+
 def reject_labels(new: pd.DataFrame, before: bytes | None) -> Path:
     """Gate failed: take this run's labels back out of corrections.csv (so they cannot
     poison later retrains) and keep them in rejected_<time>.csv for a human to review."""
@@ -95,7 +119,7 @@ def reject_labels(new: pd.DataFrame, before: bytes | None) -> Path:
         CORRECTIONS.unlink(missing_ok=True)
     else:
         CORRECTIONS.write_bytes(before)
-    path = CORRECTIONS.parent / f"rejected_{time.strftime('%Y%m%d-%H%M%S')}.csv"
+    path = CORRECTIONS.parent / f"rejected_{STAMP}.csv"
     new.to_csv(path, index=False)
     print(f"labels from this run moved to {path}; corrections.csv restored")
     return path
@@ -118,12 +142,22 @@ def main(argv=None) -> int:
     ap.add_argument("--use-thumbs-up", action="store_true")
     ap.add_argument("--min-new", type=int, default=20, help="skip below this many new labels")
     args = ap.parse_args(argv)
-    name = load_params()["mlflow"]["model_name"]
+    params = load_params()
+    name = params["mlflow"]["model_name"]
+    has_production = tracking.alias_version(name, "production") is not None
+    production = evaluate.production_model(f"models:/{name}@production") if has_production else None
 
     new, stats = new_labels(read_feedback(args), args.use_thumbs_up)
+    new, review = screen_labels(new, production, params.get("retrain", {}).get("screen_confidence"))
+    stats["held_for_review"] = len(review)
+    if len(review):
+        path = CORRECTIONS.parent / f"review_{STAMP}.csv"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        review.to_csv(path, index=False)
+        stats["review_file"] = str(path)
+        print(f"{len(review)} labels disagree with a confident @production -> {path}")
     before = CORRECTIONS.read_bytes() if CORRECTIONS.exists() else None
     stats["new_unique_labels"] = append_corrections(new)
-    has_production = tracking.alias_version(name, "production") is not None
     print(stats, "| production model exists:", has_production)
     if has_production and stats["new_unique_labels"] < args.min_new:
         print(f"only {stats['new_unique_labels']} new labels (< {args.min_new}); not retraining")
@@ -136,10 +170,20 @@ def main(argv=None) -> int:
     train.main([])
 
     candidate = model_io.load(str(MODELS / "router"))
-    production = evaluate.production_model(f"models:/{name}@production")
     metrics = evaluate.run(candidate, production)
     failures = gate.check(metrics, load_gate_config())
-    result = {**stats, "retrained": True, "metrics": metrics, "gate_failures": failures}
+    lost = gate.behaviour_regressions(candidate, production)
+    if lost:
+        failures.append(
+            f"behaviour: {len(lost)} case(s) @production passes now fail, e.g. {lost[:3]}"
+        )
+    result = {
+        **stats,
+        "retrained": True,
+        "metrics": metrics,
+        "behaviour_regressions": lost,
+        "gate_failures": failures,
+    }
 
     if failures:
         print("challenger FAILED the gate, not registered:\n  " + "\n  ".join(failures))

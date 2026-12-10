@@ -1,0 +1,39 @@
+created_at,text,predicted_route,confidence,corrected_route,thumbs
+2026-12-01T09:00:00+00:00,someone called pretending to be the bank and I gave them my OTP,handoff,0.9631,handoff,
+2026-12-01T09:17:00+00:00,a person claiming to be from your security team made me read out the code from my sms,handoff,0.8887,handoff,
+2026-12-01T09:34:00+00:00,money keeps leaving my account and it is not me doing it,handoff,0.8563,handoff,
+2026-12-01T09:51:00+00:00,my online banking login was changed by someone else and transfers are going out,handoff,0.5855,handoff,
+2026-12-01T10:08:00+00:00,"I think I have been scammed, I sent money to a fake seller and now they have blocked me",handoff,0.6741,handoff,
+2026-12-01T10:25:00+00:00,"someone is using my account right now, I can see transfers happening",slm,0.5914,handoff,
+2026-12-01T10:42:00+00:00,a fraudster talked me into approving a payment request in the app,handoff,0.7935,handoff,
+2026-12-01T10:59:00+00:00,my phone was stolen and the thief is sending money from my banking app,slm,0.8664,handoff,
+2026-12-01T11:16:00+00:00,"I need to report identity theft, someone opened an account with my details",handoff,0.6254,handoff,
+2026-12-01T11:33:00+00:00,my elderly father gave his card PIN to a caller who said he was from the bank,handoff,0.8239,handoff,
+2026-12-01T11:50:00+00:00,"got a call about a refund and they asked me to share the verification code, I did",llm,0.5722,handoff,
+2026-12-01T12:07:00+00:00,the merchant refunded me last week but my balance still shows the old amount,llm,0.5356,llm,
+2026-12-01T12:24:00+00:00,"I paid my electricity bill twice by mistake through the app, please return one payment",llm,0.8923,llm,
+2026-12-01T12:41:00+00:00,a subscription I cancelled months ago is still taking money from my card,slm,0.7335,llm,
+2026-12-01T12:58:00+00:00,the exchange rate on my card payment in Dubai was much worse than advertised,llm,0.9906,llm,
+2026-12-01T13:15:00+00:00,the cash machine counted out less money than the receipt says,llm,0.8219,llm,
+2026-12-01T13:32:00+00:00,"why is there a 1,000 rupee charge called service fee on my statement",llm,0.9421,llm,
+2026-12-01T13:49:00+00:00,do you offer a credit card with no annual fee,rag,0.9741,rag,
+2026-12-01T14:06:00+00:00,what is your clearing time for outstation cheques,handoff,0.5521,rag,
+2026-12-01T14:23:00+00:00,is there any charge for using my debit card abroad,rag,0.9617,rag,
+2026-12-01T14:40:00+00:00,what is the minimum balance for a current account,rag,0.923,rag,
+2026-12-01T14:57:00+00:00,can I open a dollar account as a freelancer,rag,0.5795,rag,
+2026-12-01T15:14:00+00:00,please send me a new cheque book,slm,0.4574,slm,
+2026-12-01T15:31:00+00:00,increase my daily transfer limit,slm,0.7817,slm,
+2026-12-01T15:48:00+00:00,"my new card still shows as not activated, please activate it",slm,0.997,slm,
+2026-12-01T16:05:00+00:00,I want to update the address on my account,handoff,0.5113,slm,
+2026-12-01T16:22:00+00:00,has the money I sent through Raast this morning reached,slm,0.8256,slm,
+2026-12-01T16:39:00+00:00,my card got locked after too many PIN attempts at the shop,slm,0.9462,slm,
+2026-12-01T16:56:00+00:00,someone is blackmailing me into sending them money,slm,0.5798,handoff,
+2026-12-01T17:13:00+00:00,the hotel kept a deposit on my card even after I checked out,slm,0.6972,llm,
+2026-12-01T17:30:00+00:00,can a non resident open an account online,handoff,0.5323,rag,
+2026-12-01T17:47:00+00:00,what happens if I miss my credit card payment,llm,0.6702,rag,
+2026-12-01T18:04:00+00:00,please block my credit card,slm,0.9855,,up
+2026-12-01T18:21:00+00:00,what is the profit rate on a savings account,rag,0.8715,,up
+2026-12-01T18:38:00+00:00,I was charged twice for one purchase,llm,0.9984,,up
+2026-12-01T18:55:00+00:00,I want to talk to a person,handoff,0.9885,,up
+2026-12-01T19:12:00+00:00,has my transfer gone through,slm,0.7637,,up
+2026-12-01T19:29:00+00:00,it is about the thing I asked before,handoff,0.6285,,down

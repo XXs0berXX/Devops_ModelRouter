@@ -7,6 +7,8 @@ Keep the two in step.
 
 from __future__ import annotations
 
+import behaviour
+
 
 def check(metrics: dict, cfg: dict) -> list[str]:
     """Return failure messages (empty list = pass)."""
@@ -24,3 +26,13 @@ def check(metrics: dict, cfg: dict) -> list[str]:
     if prec is not None and min_prec is not None and prec < min_prec:
         failures.append(f"auto-route precision {prec:.4f} < {min_prec:.4f}")
     return failures
+
+
+def behaviour_regressions(candidate, production) -> list[str]:
+    """behaviour.py cases @production passes and the candidate fails (retrain.py only;
+    CI has no production model and runs tests/test_behaviour.py instead)."""
+    if production is None:
+        return []
+    return behaviour.regressions(
+        behaviour.route_predictor(candidate), behaviour.route_predictor(production)
+    )

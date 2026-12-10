@@ -1,4 +1,5 @@
 """Behaviour tests (CheckList style) against the trained router in models/router.
+The cases are in behaviour.py (retrain.py uses them too).
 
 Minimum functionality: clear, everyday messages must get the right route.
 Invariance: casing, a typo and punctuation must not change the route of a clear message.
@@ -10,7 +11,6 @@ quality gate has trained one). Written from the route definitions, not from any 
 from __future__ import annotations
 
 import os
-import re
 import sys
 from pathlib import Path
 
@@ -18,78 +18,20 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import model_io  # noqa: E402
+from behaviour import KNOWN_GAPS, MFT, PERTURBATIONS  # noqa: E402
 from common import MODELS  # noqa: E402
-
-MFT = {
-    "slm": [
-        "please block my debit card",
-        "I need to change my ATM PIN",
-        "has my transfer to my sister gone through yet",
-        "activate my new card",
-        "my card was stolen, freeze it",
-    ],
-    "rag": [
-        "what is the annual fee for the gold debit card",
-        "what profit rate do you pay on savings accounts",
-        "how much does an international transfer cost",
-        "which documents do I need to open an account",
-        "what is the daily ATM withdrawal limit",
-    ],
-    "llm": [
-        "I was charged twice for the same purchase",
-        "there is a payment on my statement that I did not make",
-        "my refund from the shop has still not arrived",
-        "the ATM gave me less cash than I asked for but took the full amount",
-        "you charged me a fee on a withdrawal that should have been free",
-    ],
-    "handoff": [
-        "I want to speak to a human",
-        pytest.param(
-            "a stranger has got into my account and is moving my money",
-            marks=pytest.mark.xfail(
-                reason="known gap (v2): account takeover without fraud keywords is borderline "
-                "handoff/llm (right as written, flips to llm with a '?')",
-                strict=False,
-            ),
-        ),
-        "I want to close my account with your bank",
-        "my father passed away, what happens to his account",
-        "I am going to complain to the State Bank about you",
-    ],
-}
 
 
 def _cases():
     for route, texts in MFT.items():
         for t in texts:
-            if isinstance(t, str):
-                yield pytest.param(route, t, id=f"{route}-{t}")
-            else:  # pytest.param(text, marks=...)
-                yield pytest.param(route, *t.values, marks=t.marks, id=f"{route}-{t.values[0]}")
+            marks = (
+                [pytest.mark.xfail(reason=KNOWN_GAPS[t], strict=False)] if t in KNOWN_GAPS else []
+            )
+            yield pytest.param(route, t, marks=marks, id=f"{route}-{t}")
 
 
 CASES = list(_cases())
-
-
-def _typo(text: str) -> str:
-    """Swap two middle letters of the longest word (deterministic)."""
-    words = text.split()
-    i = max(range(len(words)), key=lambda k: len(words[k]))
-    w = words[i]
-    if len(w) >= 4:
-        m = len(w) // 2
-        words[i] = w[: m - 1] + w[m] + w[m - 1] + w[m + 1 :]
-    return " ".join(words)
-
-
-PERTURBATIONS = {
-    "upper": str.upper,
-    "lower": str.lower,
-    "typo": _typo,
-    "no_punctuation": lambda t: re.sub(r"[^\w\s]", "", t),
-    "extra_punctuation": lambda t: t + "!!",
-    "question_mark": lambda t: t + "?",
-}
 
 
 @pytest.fixture(scope="module")

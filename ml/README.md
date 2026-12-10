@@ -103,7 +103,18 @@ calibration gave the same OOF macro-F1 and coverage with a higher τ. τ is save
 `scripts/quality_gate.py` runs `python ml/evaluate.py --output …` and applies
 `ml/quality_gate.yaml`. CI has no model, so `evaluate.py` builds the data and trains the
 default candidate (about a minute), which gates every PR on the training code itself.
-The quality-gate job also runs `pytest ml/tests`.
+The quality-gate job also runs `pytest ml/tests`, then the behaviour tests
+(`tests/test_behaviour.py`, cases in `behaviour.py`) on the model it just trained:
+clear messages per route must get the right route, and casing, a typo or punctuation
+must not change it. One known gap is marked xfail (`behaviour.KNOWN_GAPS`).
+
+**Gate thresholds** (`quality_gate.yaml`): macro-F1 ≥ 0.85, auto-route precision ≥ 0.95,
+and not worse than `@production` by more than **0.01** macro-F1. The 0.01 is measured,
+not guessed: a paired bootstrap (2,000 resamples) of the test split (822 rows) gives
+the macro-F1 difference between two retrains a 95% CI of about ±0.012. With 0.0, a
+retrain on 32 correct agent labels (−0.005, CI −0.012…+0.001) and one on 112 wrong
+labels (−0.003, CI −0.012…+0.005) were both rejected: test macro-F1 cannot tell
+them apart. The behaviour check below can.
 
 ## On the VM (improvement loop)
 
@@ -111,15 +122,40 @@ The `ml` image (`ml/Dockerfile`) is the `trainer` service. The VM's internal net
 no internet, so the public base data is downloaded when CI builds the image. Labels,
 splits, models and feedback corrections live on the `ml-data` volume (`ML_STATE_DIR=/data`).
 
-- `retrain.sh retrain` → `retrain.py`: feedback from Postgres → PII-masked labels →
-  retrain → quality gate vs `@production` → registered as `@challenger`.
+- `retrain.sh detect` → `detect.py` (daily in `retrain.yml`): online accuracy over the
+  last agent-reviewed messages, below-τ rate and mean confidence against the training
+  reference (`@production` tags or `reports/reference.csv`). Thresholds in
+  `params.yaml: detect`. Exit 10 = retrain needed, and `retrain.sh` then runs `retrain`.
+  Writes `reports/detection.json`.
+- `retrain.sh retrain` → `retrain.py`:
+  1. feedback from Postgres → PII-masked labels;
+  2. **screening**: a label that disagrees with `@production` while production is more
+     than `retrain.screen_confidence` (0.9) sure goes to
+     `data/feedback/review_<time>.csv` for a second human check, not into training
+     (counted as `held_for_review` in `reports/retrain.json`);
+  3. retrain → quality gate vs `@production` (above), plus a **behaviour regression
+     check**: the challenger must pass every `behaviour.py` case `@production` passes,
+     so a known gap cannot block every retrain;
+  4. passed → registered as `@challenger`, tagged with git commit, `dvc.lock` data hash,
+     τ and the reference confidence; failed → nothing registered, and that run's
+     labels move from `corrections.csv` to `data/feedback/rejected_<time>.csv`.
+
   The first model ever also becomes `@production`, so the gateway has one to load.
   Run it once after the first deploy.
 - `retrain.sh promote` → `promote.py`: compares `@challenger` and `@production` on labelled
-  shadow traffic and moves `@production` if the challenger wins (`--rollback` undoes it).
+  shadow traffic and moves `@production` if the challenger wins (old one keeps
+  `@previous`). `--rollback` puts `@previous` back and takes `@challenger` off the
+  rolled-back version, so the next promote cannot bring it straight back.
 
-The SQL in `feedback_io.py` assumes `audit_log`, `feedback` and `shadow_predictions`
-tables; change it there if the gateway's schema differs.
+Agent corrections only ever go to the train split (`split.py`), and the split is a stable
+hash of the text: adding feedback never moves rows between train and test, and unverified
+labels never grade a model. Both were real bugs found by the demo below.
+
+**Demo:** `demo/README.md` runs the whole loop against a real MLflow server: detect →
+retrain → shadow → promote → rollback, and a batch of wrong labels being rejected.
+
+The SQL in `feedback_io.py` assumes `audit_log` (with a `confidence` column),
+`feedback` and `shadow_predictions` tables; change it there if the gateway's schema differs.
 
 ## For the gateway (Zarmeen)
 

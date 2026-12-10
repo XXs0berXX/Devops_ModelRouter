@@ -1,0 +1,111 @@
+text,production_route,challenger_route,label
+a caller said he was from the bank and I told him the one time password,handoff,handoff,handoff
+I shared the code from my text message with a man who said he was a bank officer,handoff,handoff,handoff
+"transfers I never made keep appearing, someone else has control of my account",handoff,handoff,handoff
+somebody changed my app password and is sending money out,slm,handoff,handoff
+I was conned into approving a payment on my phone,handoff,handoff,handoff
+my stolen phone is being used to transfer money from my account,slm,slm,handoff
+I paid a fake online seller and he disappeared with the money,handoff,handoff,handoff
+someone threatened me into making transfers,handoff,handoff,handoff
+my deceased father's account is still getting his pension,handoff,handoff,handoff
+a loan is showing on my account that I never took,handoff,handoff,handoff
+I need to file a police report about my account,handoff,handoff,handoff
+the man on the phone knew my details and emptied my savings,handoff,handoff,handoff
+I cancelled a subscription but it is still charging my card,slm,llm,llm
+the hotel did not release the deposit from my card after checkout,slm,llm,llm
+the shop charged far more than what my receipt says,llm,llm,llm
+a refund from the store never reached my card,llm,llm,llm
+"I was billed twice for the same utility payment, return one",llm,llm,llm
+the receipt says one amount but the ATM gave me less,llm,llm,llm
+"what is this service charge on my statement, I never agreed to it",llm,llm,llm
+the rate on my foreign card payment was worse than the one advertised,llm,llm,llm
+what is the cheque clearing time for other cities,rag,rag,rag
+can people living abroad open an account online,handoff,handoff,rag
+what is the penalty if I pay my credit card bill late,slm,rag,rag
+is there a credit card without yearly fees,rag,rag,rag
+what fee do you charge for card use outside Pakistan,rag,rag,rag
+minimum balance needed for a current account?,rag,rag,rag
+my salary has not appeared in my balance,slm,slm,slm
+add a travel notice for my trip to Malaysia,slm,slm,slm
+my card is locked after wrong PIN tries,slm,slm,slm
+please issue a new cheque book,handoff,slm,slm
+raise my daily transfer limit,slm,slm,slm
+show my recent transactions,slm,slm,slm
+cancel my monthly rent standing order,slm,slm,slm
+activate the card that came today,slm,slm,slm
+"block my card, my wallet was stolen",slm,slm,slm
+what is the profit rate on term deposits,rag,rag,rag
+there is a card payment I don't recognise,llm,llm,llm
+I want to talk to an agent,handoff,handoff,handoff
+is my IBFT to my brother complete,handoff,handoff,slm
+how do I get a supplementary card for my wife,slm,slm,rag
+"Sir, Court has frozen my account, what do I do now",handoff,handoff,handoff
+i got to contact customer support,handoff,handoff,handoff
+"excuse me, can someone speak to me in urdu",handoff,handoff,handoff
+"help me please, my account is blocked",handoff,handoff,handoff
+how does a democracy work,slm,slm,handoff
+i have to cancel an online account how can i do it,handoff,handoff,handoff
+i need to talk to someone about a fraudulent activity on my card,handoff,handoff,handoff
+I cant pay my childrens school fees because of this I am desperate urgently,handoff,handoff,handoff
+"listen, ok",handoff,handoff,handoff
+"listen, i will take this to the media and sbp both now",handoff,handoff,handoff
+what is the solution to the grandfather paradox,handoff,handoff,handoff
+can you delete my saved credit card,handoff,handoff,handoff
+how many miles does my car currently have,rag,rag,handoff
+look up ways for me to advance my job placement,handoff,slm,handoff
+I shared my OTP with a caller who said he was from the bank's fraud department,handoff,handoff,handoff
+what kind of gas do i use,handoff,handoff,handoff
+"my grandfather's pension kept coming after he died, what should we do",handoff,handoff,handoff
+I would like to terminate my account.,handoff,handoff,handoff
+My app is showing a payment that I know I did not do. Can you please cancel that transaction and credit my account please?,llm,llm,llm
+I paid with my card and I was charged a fee,llm,llm,llm
+"Money was taken out without my consent,",llm,llm,llm
+There is a debit transaction on my statement that I did not make,llm,llm,llm
+i got to recover an amex by an atm will uhelp me,llm,llm,llm
+"My refund has not arrived, and I am unsure why. Who do I contact?",llm,llm,llm
+I have duplicate charges for the same transaction,llm,llm,llm
+What reasons could cause my top up to be reverted,llm,llm,llm
+Why is it I am charged an extra fee when I use the ATM?,llm,llm,llm
+can ya help me to dispute an withdrawal,llm,llm,llm
+what are the exchange rates for foreign currency ATMs,rag,rag,llm
+"I requested a refund from a merchant a while ago, and upon repeatedly checking my statement, the merchant has yet to refund me my money.  I don't know what's going on, or why the money is getting into my account--could you please help?",llm,llm,llm
+"I don't recognhise a transaction, I need help",llm,llm,llm
+I am still waiting to find out the status of my refund. I have made previous attempts to find out what the status is to no avail. Will you please look into this for me?,llm,llm,llm
+I want to cancel my purchase,llm,llm,llm
+Is there a money transfer fee?,rag,rag,llm
+There is an unauthorized payment in my statement.,llm,llm,llm
+My payment has an incorrect exchange rate.,llm,llm,llm
+How long does it take transfers from Europe to complete?,rag,rag,rag
+My money I had was gone and I could not get gas!,slm,slm,rag
+What kind of ATMs would this card be accepted at?,rag,rag,rag
+What is the SMS alert charges on the debit card?,rag,rag,rag
+I have questions about how to transfer money to my account.,rag,rag,rag
+Do you have any options to top up with a cheque on my account?,rag,rag,rag
+Is there any daily transfer limit on debit card?,rag,rag,rag
+"I got my American Express in Apple Pay, why is top up not working on my device?",rag,rag,rag
+When does my transfer from the US arrive in my account?,rag,rag,rag
+"I need to verify my identity, but how do I do that?",rag,rag,rag
+What can I use to receive my salary?,rag,rag,rag
+where do i check my account fees,rag,rag,rag
+Is there a limit for top ups?,rag,rag,rag
+"I am looking for information about the fucking credit czrd annual fee, where could I find it?",rag,rag,rag
+Can I use the system Google Pay for top-ups?,rag,rag,rag
+Please share the daily transfer limit of mobile banking app,rag,rag,rag
+let me know what the exchange rate between dollars and pesos is,rag,rag,rag
+where do you have locations at,rag,rag,rag
+"Hi , I just came to know I made the wrong transaction  yesterday. Would  you please make it correct?I need it by tomorrow.",slm,slm,slm
+how long until i can expect my new card to get mailed to me,slm,slm,slm
+how many days do i have to wait for my card,slm,slm,slm
+move 57 dollars from saving into mom,slm,slm,slm
+i must apply for a new credit card,slm,slm,slm
+When can I expect my card to be delivered to the US?,slm,slm,slm
+i was at costco trying to buy sheets and my card got declined,slm,slm,slm
+when will my card come,slm,slm,slm
+what's the transit time on a new card,slm,slm,slm
+Do you charge for physical cards,slm,slm,slm
+"I need to lock a Visa, can I get some help?",slm,slm,slm
+has my application for my visa card gone through,slm,slm,slm
+i have to report my card as stolen,slm,slm,slm
+I am trying to exchange crypto and it's not working. Tell me how to fix this.,slm,slm,slm
+What is the cause that the transfer shows as pending?,slm,slm,slm
+I'd like to activate an amex will uhelp me,slm,slm,slm
