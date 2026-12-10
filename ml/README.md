@@ -279,6 +279,13 @@ retrain on 32 correct agent labels (−0.005, CI −0.012…+0.001) and one on 1
 labels (−0.003, CI −0.012…+0.005) were both rejected: test macro-F1 cannot tell
 them apart. The behaviour check below can.
 
+**Honest caveat:** the 0.01 tolerance sits at the edge of that measured noise (±0.012),
+so a good batch can fail on noise alone. It happened: with τ screening holding 3 of the
+32 correct demo corrections, the retrain on the other 29 scored 0.9175 vs 0.9285
+(−0.011) and was rejected, while the same batch with all 32 (after the reviewer
+confirmed the 3) scores −0.006 and passes. The tolerance is kept; the metric gate is a
+coarse floor, and the behaviour check and the shadow comparison carry the real decision.
+
 ## On the VM (improvement loop)
 
 The `ml` image (`ml/Dockerfile`) is the `trainer` service. The VM's internal network has
@@ -304,6 +311,11 @@ splits, models and feedback corrections live on the `ml-data` volume (`ML_STATE_
      `retrain.screen_confidence: tau`, the same principle as behaviour rule (b)) goes to
      `data/feedback/review_<time>.csv` for a second human check, not into training
      (counted as `held_for_review`, with the threshold used, in `reports/retrain.json`).
+     **Second check:** a reviewer fills the review file's `decision` column (`confirm` /
+     `reject`) and it goes back in with `retrain.py --confirmed-review <file>`:
+     confirmed labels skip screening (a second human already checked them; the reviewer
+     may also change the route), rejected ones are discarded, rows without a decision
+     stay out. `--screen-only` screens and writes the review file without training.
      Why τ and not a fixed 0.9: on the demo's wrong labels, 0.9 held 81 of 112 and let
      through 28 that production would have auto-routed elsewhere at 0.76–0.9; τ holds 95
      of 112, at the cost of 3 of 32 correct corrections waiting for a second look (1 at
@@ -347,19 +359,25 @@ hash of the text: adding feedback never moves rows between train and test, and u
 labels never grade a model. Both were real bugs found by the demo below.
 
 **Defence in layers, measured on the demo's 112 deliberately wrong labels**
-(`demo/feedback_bad.csv`, final model as `@production`):
+(`demo/feedback_bad.csv`, final model as `@production`; demo steps 6 and 6a):
 
 | layer | what it did |
 |---|---|
-| 1. screening (measured at the earlier fixed 0.9; production τ 0.76 holds 95 of 112 on the same v1) | held **81 of 112** for review; 31 reached training |
-| 2. metric gate | test macro-F1 0.9202 vs 0.9285 (**−0.008**, inside the 0.01 tolerance), auto-route precision 0.963: **passed** |
-| 3. behaviour check | (a) 0 of 187 confident cases lost; (b) **7 of 32** cases production gets right or clarifies would now be auto-routed wrongly (*"please block my debit card"* and 6 variants → rag): **rejected** |
+| 1. screening (`retrain.screen_confidence: tau`, 0.76) | held **95 of 112** for review (at the earlier fixed 0.9: 81) |
+| 1b. second check (`demo/review.py`) | the reviewer **rejects all 95**; 17 wrong labels remain. That is below `--min-new` 20, so a normal run would not even retrain; the demo forces it (`--min-new 1`) to test the next layers |
+| 2. metric gate | test macro-F1 0.9160 vs 0.9285 (**−0.0125**): **failed**, just outside the 0.01 tolerance |
+| 3. behaviour check | (a) 0 of 187 confident cases lost; (b) **7 of 32** cases production gets right or clarifies would now be auto-routed wrongly (*"please block my debit card"* and 6 variants → rag): **failed** |
 | 4. shadow comparison (`promote.py`) | not reached; would compare on labelled live traffic before `@production` moves |
 
-The metric gate alone cannot tell this batch from a good one (CI ±0.012); screening and
-the behaviour check do the work. The good batch (`feedback_good.csv`) passes all layers:
-1 of 38 held, 0.9294 vs 0.9285, no behaviour regressions, and wins the shadow comparison
-0.700 vs 0.680 on 100 new messages (`demo/shadow.csv`).
+The good batch (`feedback_good.csv`, steps 3–4) passes: screening holds 3 of its 32
+correct corrections, the reviewer confirms them, v2 trains on all 32 and scores 0.9228
+vs 0.9285 (−0.006, inside the tolerance) with no behaviour regressions, and its shadow
+comparison on 300 new messages is 0.663 vs 0.657: **not significant** (paired bootstrap
+95% CI [−0.010, +0.027], McNemar p 0.73, 5 vs 3 discordant messages). The demo rule
+(challenger ≥ production) promotes it anyway; the recommended live rule (CI lower bound
+> 0) would not have. Note that when a run skips training (below `--min-new`), its labels
+stay in `corrections.csv` and are trained with the next run's; only a gate failure takes
+them back out.
 
 **Demo:** `demo/README.md` runs the whole loop against a real MLflow server: detect →
 retrain → shadow → promote → rollback, and a batch of wrong labels being rejected.

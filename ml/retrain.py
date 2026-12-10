@@ -9,7 +9,11 @@ models go to the MLflow server. Locally it works the same with a CSV export.
      different route with confidence >= production's tau; retrain.screen_confidence)
      goes to data/feedback/review_<time>.csv for a second human check instead of
      training; the rest is appended to corrections.csv
-     (in ML_STATE_DIR, so labels pile up across runs)
+     (in ML_STATE_DIR, so labels pile up across runs).
+     Second check: a reviewer fills the review file's "decision" column (confirm /
+     reject) and passes it back with --confirmed-review: confirmed labels skip screening
+     (a second human already checked them), rejected ones are discarded, rows without a
+     decision stay out. --screen-only screens and writes the review file, nothing else.
   3. label -> validate -> split -> train
   4. evaluate against @production and apply quality_gate.yaml, plus a behaviour check:
      by live outcome, the challenger must (a) still get right every behaviour.py case
@@ -27,6 +31,8 @@ Labels used:
 
   python retrain.py                                     # on the VM (DATABASE_URL set)
   python retrain.py --feedback-csv export.csv --use-thumbs-up
+  python retrain.py --feedback-csv export.csv --screen-only        # -> review_<time>.csv
+  python retrain.py --feedback-csv export.csv --confirmed-review reviewed.csv
 """
 
 from __future__ import annotations
@@ -82,6 +88,40 @@ def new_labels(fb: pd.DataFrame, use_thumbs_up: bool) -> tuple[pd.DataFrame, dic
         "thumbs_down_skipped": int((~corrected & (fb["thumbs"] == "down")).sum()),
     }
     return out, stats
+
+
+REVIEW_DECISIONS = ("confirm", "reject")
+
+
+def apply_review(
+    new: pd.DataFrame, reviewed: pd.DataFrame | None
+) -> tuple[pd.DataFrame, pd.DataFrame, dict]:
+    """Second human check of held labels. Returns (labels still to screen, confirmed
+    labels that skip screening, counts). Rows of `new` that the review covers are taken
+    out of screening: confirmed ones come back as `confirmed` (the route in the review
+    file, which the reviewer may have changed), rejected ones are discarded, and reviewed
+    rows without a decision stay out until someone decides."""
+    empty = new.iloc[0:0]
+    if reviewed is None:
+        return new, empty, {}
+    if "decision" not in reviewed.columns:
+        raise SystemExit("review file has no 'decision' column (confirm / reject per row)")
+    rv = reviewed.copy()
+    rv["decision"] = rv["decision"].fillna("").astype(str).str.strip().str.lower()
+    bad = sorted(set(rv["decision"]) - {*REVIEW_DECISIONS, ""})
+    if bad:
+        raise SystemExit(f"review decisions must be confirm/reject, got {bad}")
+    rv["text"] = rv["text"].astype(str).map(mask_pii).str.strip()
+    rv = rv[rv["route"].isin(ROUTES)]
+    keys = new["text"].map(normalize)
+    reviewed_keys = set(rv["text"].map(normalize))
+    confirmed = rv[rv["decision"] == "confirm"][["text", "route"]]
+    counts = {
+        "review_confirmed": len(confirmed),
+        "review_rejected": int((rv["decision"] == "reject").sum()),
+        "review_pending": int((rv["decision"] == "").sum()),
+    }
+    return new[~keys.isin(reviewed_keys)], confirmed.reset_index(drop=True), counts
 
 
 def append_corrections(new: pd.DataFrame) -> int:
@@ -159,6 +199,13 @@ def main(argv=None) -> int:
     ap.add_argument("--feedback-csv")
     ap.add_argument("--use-thumbs-up", action="store_true")
     ap.add_argument("--min-new", type=int, default=20, help="skip below this many new labels")
+    ap.add_argument(
+        "--confirmed-review",
+        help="a review_<time>.csv with a decision column (confirm/reject) filled by a reviewer",
+    )
+    ap.add_argument(
+        "--screen-only", action="store_true", help="screen and write the review file only"
+    )
     args = ap.parse_args(argv)
     params = load_params()
     name = params["mlflow"]["model_name"]
@@ -166,6 +213,9 @@ def main(argv=None) -> int:
     production = evaluate.production_model(f"models:/{name}@production") if has_production else None
 
     new, stats = new_labels(read_feedback(args), args.use_thumbs_up)
+    reviewed = pd.read_csv(args.confirmed_review) if args.confirmed_review else None
+    new, confirmed, review_counts = apply_review(new, reviewed)
+    stats.update(review_counts)
     threshold = screen_threshold(params.get("retrain", {}).get("screen_confidence"), production)
     new, review = screen_labels(new, production, threshold)
     stats["screen_threshold"] = threshold
@@ -179,6 +229,11 @@ def main(argv=None) -> int:
             f"{len(review)} labels disagree with what @production would auto-route "
             f"(confidence >= {threshold}) -> {path}"
         )
+    if args.screen_only:
+        print(stats, "| screen only: nothing trained or appended")
+        write_json(REPORTS / "retrain.json", {**stats, "retrained": False, "screen_only": True})
+        return 0
+    new = pd.concat([new, confirmed], ignore_index=True)  # confirmed: second check passed
     before = CORRECTIONS.read_bytes() if CORRECTIONS.exists() else None
     stats["new_unique_labels"] = append_corrections(new)
     print(stats, "| production model exists:", has_production)

@@ -7,6 +7,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import behaviour  # noqa: E402
@@ -141,3 +142,47 @@ def test_all_cases_cover_mft_and_every_perturbation():
     n_mft = sum(len(v) for v in behaviour.MFT.values())
     assert len(behaviour.all_cases()) == n_mft * (1 + len(behaviour.PERTURBATIONS))
     assert set(behaviour.KNOWN_GAPS) <= {t for v in behaviour.MFT.values() for t in v}
+
+
+def test_review_confirmed_skip_screening_rejected_are_discarded():
+    new = pd.DataFrame(
+        {
+            "text": ["held and right", "held and wrong", "held, no decision", "not held"],
+            "route": ["handoff", "rag", "llm", "slm"],
+        }
+    )
+    reviewed = pd.DataFrame(
+        {
+            "text": ["held and right", "Held and wrong ", "held, no decision"],
+            "route": ["handoff", "rag", "llm"],
+            "production_route": ["slm", "slm", "slm"],
+            "decision": ["confirm", "REJECT", None],
+        }
+    )
+    to_screen, confirmed, counts = retrain.apply_review(new, reviewed)
+    assert list(to_screen["text"]) == ["not held"]  # reviewed rows never re-screened
+    assert list(confirmed["text"]) == ["held and right"]
+    assert counts == {"review_confirmed": 1, "review_rejected": 1, "review_pending": 1}
+    # production is sure of slm for all of them: screening alone would hold them again,
+    # but confirmed labels are added after screening and so reach training
+    prod = FakeModel(dict.fromkeys(new["text"], ("slm", 0.99)), tau=0.76)
+    keep, review = retrain.screen_labels(to_screen, prod, retrain.screen_threshold("tau", prod))
+    assert list(keep["text"]) == ["not held"] and review.empty
+
+
+def test_review_reviewer_can_change_the_route():
+    new = pd.DataFrame({"text": ["a"], "route": ["rag"]})
+    reviewed = pd.DataFrame({"text": ["a"], "route": ["llm"], "decision": ["confirm"]})
+    _, confirmed, _ = retrain.apply_review(new, reviewed)
+    assert confirmed.iloc[0]["route"] == "llm"
+
+
+def test_review_needs_valid_decisions():
+    new = pd.DataFrame({"text": ["a"], "route": ["rag"]})
+    assert retrain.apply_review(new, None)[0] is new
+    with pytest.raises(SystemExit):
+        retrain.apply_review(new, pd.DataFrame({"text": ["a"], "route": ["rag"]}))
+    with pytest.raises(SystemExit):
+        retrain.apply_review(
+            new, pd.DataFrame({"text": ["a"], "route": ["rag"], "decision": ["maybe"]})
+        )
