@@ -21,9 +21,10 @@ class FakeModel:
 
     classes = CLASSES
 
-    def __init__(self, answers: dict[str, tuple[str, float]] | None = None, default="slm"):
+    def __init__(self, answers: dict[str, tuple[str, float]] | None = None, default="slm", tau=0.7):
         self.answers = answers or {}
         self.default = default
+        self.meta = {"tau": str(tau)}  # registry tags are strings
 
     def predict_proba(self, texts):
         rows = []
@@ -67,23 +68,60 @@ def _perfect() -> FakeModel:
     return FakeModel({text: (route, 0.9) for _, text, route in behaviour.all_cases()})
 
 
-def test_behaviour_regression_only_counts_cases_production_passes():
+def _lost(candidate, production) -> list[str]:
+    return gate.behaviour_regressions(candidate, production)["regressions"]
+
+
+TEXT = "please block my debit card"
+SAME_TEXT = [f"inv:lower:slm:{TEXT}", f"inv:no_punctuation:slm:{TEXT}", f"mft:slm:{TEXT}"]
+
+
+def _with(route: str, conf: float, tau: float = 0.7) -> FakeModel:
+    m = _perfect()
+    m.meta = {"tau": str(tau)}
+    m.answers[TEXT] = (route, conf)
+    return m
+
+
+def test_behaviour_no_production_or_identical_model():
     perfect = _perfect()
-    assert gate.behaviour_regressions(perfect, None) == []
-    assert gate.behaviour_regressions(perfect, perfect) == []
-    # candidate loses one message -> its MFT case and the perturbations that leave the
-    # text unchanged (lower, no_punctuation) regress; the other perturbations still pass
-    text = "please block my debit card"
-    broken = _perfect()
-    broken.answers[text] = ("rag", 0.9)
-    assert gate.behaviour_regressions(broken, perfect) == [
-        f"inv:lower:slm:{text}",
-        f"inv:no_punctuation:slm:{text}",
-        f"mft:slm:{text}",
-    ]
-    # a case production already fails (a known gap) cannot block the candidate
-    assert gate.behaviour_regressions(broken, broken) == []
-    assert gate.behaviour_regressions(perfect, broken) == []
+    n = len(behaviour.all_cases())
+    assert gate.behaviour_regressions(perfect, None)["regressions"] == []
+    r = gate.behaviour_regressions(perfect, perfect)
+    assert r["regressions"] == [] and r["counted_confident"] == n and r["counted_unclear"] == 0
+
+
+def test_behaviour_a_counts_cases_production_auto_routes_right():
+    # production right at 0.9 >= tau; candidate wrong, confident or not -> (a)
+    # (only the MFT case and the perturbations that leave the text unchanged move)
+    for conf in (0.9, 0.3):
+        r = gate.behaviour_regressions(_with("rag", conf), _perfect())
+        assert r["lost_confident"] == SAME_TEXT
+        assert r["new_confident_errors"] == []
+        assert r["regressions"] == SAME_TEXT
+
+
+def test_behaviour_b_counts_new_confident_errors_only():
+    unsure = _with("slm", 0.42)  # production right but below its tau: would clarify
+    # candidate wrong but also below its tau: both clarify -> not counted
+    r = gate.behaviour_regressions(_with("rag", 0.3), unsure)
+    assert r["regressions"] == [] and r["counted_unclear"] == 3
+    # candidate wrong with confidence >= its own tau -> (b)
+    r = gate.behaviour_regressions(_with("rag", 0.9), unsure)
+    assert r["lost_confident"] == [] and r["new_confident_errors"] == SAME_TEXT
+    # production wrong but unsure (clarifies) -> candidate auto-routing wrongly is (b)
+    r = gate.behaviour_regressions(_with("rag", 0.9), _with("llm", 0.4))
+    assert r["new_confident_errors"] == SAME_TEXT
+    # the candidate's OWN tau decides: 0.9 < 0.95 -> it would clarify, not counted
+    r = gate.behaviour_regressions(_with("rag", 0.9, tau=0.95), unsure)
+    assert r["regressions"] == []
+
+
+def test_behaviour_known_gaps_do_not_count():
+    # production already auto-routes it wrongly: nothing the candidate does counts
+    prod_wrong = _with("rag", 0.9)
+    for cand in (_with("rag", 0.9), _with("llm", 0.9), _perfect()):
+        assert _lost(cand, prod_wrong) == []
 
 
 def test_all_cases_cover_mft_and_every_perturbation():

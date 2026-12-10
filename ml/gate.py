@@ -28,11 +28,22 @@ def check(metrics: dict, cfg: dict) -> list[str]:
     return failures
 
 
-def behaviour_regressions(candidate, production) -> list[str]:
-    """behaviour.py cases @production passes and the candidate fails (retrain.py only;
-    CI has no production model and runs tests/test_behaviour.py instead)."""
+def behaviour_regressions(candidate, production) -> dict:
+    """behaviour.live_regressions with each model's own tau (from its meta). retrain.py
+    only; CI has no production model and runs tests/test_behaviour.py instead."""
     if production is None:
-        return []
-    return behaviour.regressions(
-        behaviour.route_predictor(candidate), behaviour.route_predictor(production)
-    )
+        return {
+            "regressions": [],
+            "lost_confident": [],
+            "new_confident_errors": [],
+            "counted_confident": 0,
+            "counted_unclear": 0,
+        }
+    return behaviour.live_regressions(candidate, production, _tau(candidate), _tau(production))
+
+
+def _tau(model) -> float:
+    tau = model.meta.get("tau")
+    if tau is None:
+        raise ValueError(f"{model.version}: no tau in its meta/tags")
+    return float(tau)

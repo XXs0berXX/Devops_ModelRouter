@@ -11,7 +11,9 @@ models go to the MLflow server. Locally it works the same with a CSV export.
      (in ML_STATE_DIR, so labels pile up across runs)
   3. label -> validate -> split -> train
   4. evaluate against @production and apply quality_gate.yaml, plus a behaviour check:
-     the challenger must pass every behaviour.py case that @production passes
+     by live outcome, the challenger must (a) still get right every behaviour.py case
+     @production auto-routes correctly and (b) not auto-route wrongly a case @production
+     gets right or would clarify (cases both would clarify do not count)
   5. passed: register as @challenger (gateway runs it in shadow; promote.py decides).
      The very first model also becomes @production, so the gateway has one to load.
      failed: nothing is registered, and this run's labels are taken back out of
@@ -172,16 +174,33 @@ def main(argv=None) -> int:
     candidate = model_io.load(str(MODELS / "router"))
     metrics = evaluate.run(candidate, production)
     failures = gate.check(metrics, load_gate_config())
-    lost = gate.behaviour_regressions(candidate, production)
-    if lost:
+    beh = gate.behaviour_regressions(candidate, production)
+    lost = beh["regressions"]
+    if beh["lost_confident"]:
         failures.append(
-            f"behaviour: {len(lost)} case(s) @production passes now fail, e.g. {lost[:3]}"
+            f"behaviour (a): {len(beh['lost_confident'])} of {beh['counted_confident']} "
+            f"case(s) @production auto-routes correctly now go wrong, "
+            f"e.g. {beh['lost_confident'][:3]}"
+        )
+    if beh["new_confident_errors"]:
+        failures.append(
+            f"behaviour (b): {len(beh['new_confident_errors'])} of {beh['counted_unclear']} "
+            f"case(s) @production gets right or clarifies would now be auto-routed wrongly, "
+            f"e.g. {beh['new_confident_errors'][:3]}"
         )
     result = {
         **stats,
         "retrained": True,
         "metrics": metrics,
         "behaviour_regressions": lost,
+        "behaviour_lost_confident": beh["lost_confident"],
+        "behaviour_new_confident_errors": beh["new_confident_errors"],
+        "behaviour_counts": {
+            "a_lost_confident": len(beh["lost_confident"]),
+            "a_cases_counted": beh["counted_confident"],
+            "b_new_confident_errors": len(beh["new_confident_errors"]),
+            "b_cases_counted": beh["counted_unclear"],
+        },
         "gate_failures": failures,
     }
 
