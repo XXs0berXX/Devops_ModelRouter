@@ -52,7 +52,9 @@ detect:                    # detect.py: when should the VM retrain?
   days: 14                 # look back this far
   window: 200              # last N agent-reviewed messages for online accuracy
   min_reviewed: 30         # judge accuracy only with at least this many
-  min_accuracy: 0.85       # retrain below this online accuracy
+  min_accuracy: 0.85       # absolute floor: retrain below this online accuracy
+  max_accuracy_drop: 0.05  # retrain if online accuracy falls more than this below the
+                           # @production baseline (ref_accuracy tag, set at registration)
   traffic_window: 1000     # last N messages for the confidence checks
   min_traffic: 100         # judge drift only with at least this many
   max_below_tau_increase: 0.10   # retrain if the below-tau rate rises more than this

@@ -40,7 +40,7 @@ About 5 minutes on a laptop (four retrains).
 | # | Command | Result |
 |---|---|---|
 | 1 | `retrain.py` (no feedback) | gate passes, **v1** = `@challenger` + `@production` (test macro-F1 0.928, τ 0.76) |
-| 2 | `detect.py --feedback-csv demo/feedback_good.csv` | `RETRAIN: online accuracy 0.730 < 0.85 over 37 reviewed`, **exit 10** |
+| 2 | `detect.py --feedback-csv demo/feedback_good.csv` | `RETRAIN: online accuracy 0.730 is 0.206 below the production baseline 0.936 (max drop 0.05) …; online accuracy 0.730 < 0.85 …`, **exit 10** (both the relative and the absolute check fire) |
 | 3 | `retrain.py --feedback-csv demo/feedback_good.csv` | 31 new labels, 1 held for review (it disagrees with a confident v1); macro-F1 0.9294 vs 0.9285, no behaviour regressions → **v2** = `@challenger` (τ 0.79) |
 | 4 | `promote.py --shadow-csv demo/shadow.csv` | `challenger 0.700 vs production 0.680` → **PROMOTED v2**, v1 = `@previous`. On the corrected kinds v2 gets 0.825 vs 0.775; on unrelated traffic both get 0.617 |
 | 5 | `promote.py --rollback` | v1 back to `@production`; v2 loses `@challenger` and is tagged `rolled_back`; a second `promote` has nothing to compare |

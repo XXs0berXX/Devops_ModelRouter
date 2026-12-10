@@ -254,8 +254,8 @@ stages:
       size: 6082
     - path: train.py
       hash: md5
-      md5: b6f3fbb80c756f648c156567273f291d
-      size: 15305
+      md5: 72ce4bde3c28de96b7a3ebf726c4c07e
+      size: 15503
     params:
       params.yaml:
         mlflow:
@@ -286,8 +286,8 @@ stages:
     outs:
     - path: models/router
       hash: md5
-      md5: f8c99515d12f61714aa80b756c359f6c.dir
-      size: 892687
+      md5: 5f95b241e52307b6af6a829d6b7a48c6.dir
+      size: 892713
       nfiles: 2
     - path: reports/confusion_test.png
       hash: md5
@@ -295,7 +295,7 @@ stages:
       size: 20151
     - path: reports/train_metrics.json
       hash: md5
-      md5: ed71df1cbcf9cb87dfe2d10888ba3ba9
+      md5: f7e22ad149398be0442afa865f19dfe6
       size: 2002
   evaluate:
     cmd: python evaluate.py --output reports/metrics.json
@@ -315,11 +315,11 @@ stages:
       size: 1544
     - path: models/router
       hash: md5
-      md5: f8c99515d12f61714aa80b756c359f6c.dir
-      size: 892687
+      md5: 5f95b241e52307b6af6a829d6b7a48c6.dir
+      size: 892713
       nfiles: 2
     outs:
     - path: reports/metrics.json
       hash: md5
-      md5: f7811f0d3b8f30a5df2fac8fe9c21f3c
+      md5: 3240e435a9ac525b8ea3f34e6b175ccf
       size: 1035

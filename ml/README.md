@@ -27,7 +27,7 @@ is tagged with the git commit and the `data/processed` hash from `dvc.lock`.
 After training, `reports/reference.csv` holds the test split's text length, true route,
 predicted route and confidence. It is the reference for Evidently drift reports (Ammara,
 who owns dashboards and monitoring: `docs/contracts.md` §5 and §7.6) and, via its mean
-confidence and below-τ rate, for `detect.py`. `meta.json` and MLflow also record the model
+confidence, below-τ rate and test accuracy (`ref_accuracy`), for `detect.py`. `meta.json` and MLflow also record the model
 size (MB) and ms/message.
 
 | Stage | Script | Output |
@@ -195,7 +195,8 @@ effective threshold is `max(0.70, τ)` (`docs/contracts.md` §7.5), so today τ 
 applies. The model τ already sits above the policy: it buys 0.967 vs 0.960 precision on
 test for 4.6 points less coverage. The policy value itself should stay at 0.70, not be
 raised on the team set's evidence (which would cut coverage for every customer); let
-`detect.py` watch live accuracy on agent-reviewed messages (retrain below 0.85) instead.
+`detect.py` watch live accuracy on agent-reviewed messages (retrain if it drops 0.05
+below the model's baseline, or below 0.85) instead.
 
 **Known gap: "please block my debit card"** (`behaviour.KNOWN_GAPS`, xfail). The final
 model gives it handoff 0.57 / slm 0.36, below τ, so the gateway asks the customer to
@@ -288,7 +289,14 @@ splits, models and feedback corrections live on the `ml-data` volume (`ML_STATE_
   last agent-reviewed messages, below-τ rate and mean confidence against the training
   reference (`@production` tags or `reports/reference.csv`). Thresholds in
   `params.yaml: detect`. Exit 10 = retrain needed, and `retrain.sh` then runs `retrain`.
-  Writes `reports/detection.json`.
+  Writes `reports/detection.json`. Online accuracy has two thresholds: **relative**, retrain
+  if it falls more than `max_accuracy_drop` (0.05) below the production model's own
+  baseline (`ref_accuracy`, its test-split accuracy, tagged at registration; 0.936 today),
+  and an **absolute floor** `min_accuracy` (0.85). Caveat: the baseline comes from the
+  test split, and agent-reviewed traffic is harder (team set macro-F1 0.79), so the
+  relative check may fire early on real traffic. If it does in the first weeks, raise
+  `max_accuracy_drop` or reset the baseline to the measured live accuracy rather than
+  retraining on every run.
 - `retrain.sh retrain` → `retrain.py`:
   1. feedback from Postgres → PII-masked labels;
   2. **screening**: a label that disagrees with `@production` while production is more

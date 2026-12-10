@@ -72,6 +72,33 @@ def test_healthy_feedback_exits_0(tmp_path):
     assert out["retrain"] is False and out["reasons"] == []
 
 
+def test_relative_drop_below_production_baseline_exits_10(tmp_path):
+    # 0.875 is above the 0.85 floor but 0.075 below a 0.95 baseline (max drop 0.05)
+    ref = REF | {"ref_accuracy": 0.95}
+    out = detect.decide(_feedback(140, 20), _feedback(140, 20), ref, _cfg())
+    assert out["retrain"] and out["accuracy_baseline"] == 0.95
+    assert out["accuracy_drop"] == pytest.approx(0.075, abs=1e-3)
+    assert len(out["reasons"]) == 1 and "below the production baseline" in out["reasons"][0]
+
+
+def test_small_drop_or_no_baseline_is_healthy():
+    fb = _feedback(140, 20)  # 0.875
+    assert not detect.decide(fb, fb, REF | {"ref_accuracy": 0.91}, _cfg())["retrain"]  # -0.035
+    assert not detect.decide(fb, fb, REF, _cfg())["retrain"]  # older model: floor only
+
+
+def test_floor_applies_even_when_baseline_is_low():
+    fb = _feedback(80, 20)  # 0.80 < 0.85 floor, but only 0.02 below a 0.82 baseline
+    out = detect.decide(fb, fb, REF | {"ref_accuracy": 0.82}, _cfg())
+    assert out["retrain"] and len(out["reasons"]) == 1 and "< 0.85" in out["reasons"][0]
+
+
+def _cfg() -> dict:
+    cfg = dict(detect.load_params()["detect"])
+    cfg["min_traffic"] = 10**9  # accuracy checks only
+    return cfg
+
+
 def test_low_online_accuracy_exits_10(tmp_path):
     code, out = _run(tmp_path, _feedback(60, 40))
     assert code == detect.EXIT_RETRAIN

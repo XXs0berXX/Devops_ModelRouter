@@ -6,10 +6,13 @@ DATABASE_URL, or a CSV export) and compares it with the training reference:
   online accuracy   over the last detect.window agent-reviewed messages: an agent
                     correction counts as right only if it equals the predicted route,
                     a thumbs-up as right; thumbs-down without a correction is skipped.
+                    Retrain if it falls more than detect.max_accuracy_drop below the
+                    production model's baseline (ref_accuracy, tagged at registration:
+                    its test-split accuracy), or below detect.min_accuracy (absolute floor).
   below-tau rate    share of recent messages with confidence < tau, vs the reference
   mean confidence   of recent messages, vs the reference
 
-Reference (tau, ref_below_tau_rate, ref_mean_confidence): the @production model
+Reference (tau, ref_below_tau_rate, ref_mean_confidence, ref_accuracy): the @production model
 version's tags in MLflow, else models/router/meta.json, else --reference FILE.
 Both come from train.py (test split predictions, also in reports/reference.csv).
 
@@ -35,6 +38,7 @@ from feedback_io import FEEDBACK_SQL, TRAFFIC_SQL, read
 
 EXIT_HEALTHY, EXIT_RETRAIN = 0, 10
 REF_KEYS = ("tau", "ref_below_tau_rate", "ref_mean_confidence")
+OPTIONAL_REF_KEYS = ("ref_accuracy",)  # models registered before it existed lack it
 
 
 def reviewed_accuracy(fb: pd.DataFrame, window: int) -> tuple[float | None, int]:
@@ -53,28 +57,45 @@ def reviewed_accuracy(fb: pd.DataFrame, window: int) -> tuple[float | None, int]
     return float(right.mean()), len(fb)
 
 
+def _ref(meta: dict) -> dict:
+    out = {k: float(meta[k]) for k in REF_KEYS}
+    out |= {k: float(meta[k]) for k in OPTIONAL_REF_KEYS if meta.get(k) not in (None, "")}
+    return out
+
+
 def load_reference(path: str | None, model_name: str) -> dict:
     if path:
-        meta = json.loads(Path(path).read_text())
-        return {k: float(meta[k]) for k in REF_KEYS}
+        return _ref(json.loads(Path(path).read_text()))
     tags = tracking.alias_tags(model_name, "production")
     if tags and all(k in tags for k in REF_KEYS):
-        return {k: float(tags[k]) for k in REF_KEYS} | {"from": "mlflow @production"}
+        return _ref(tags) | {"from": "mlflow @production"}
     local = MODELS / "router" / "meta.json"
     if local.exists():
         meta = json.loads(local.read_text())
         if all(k in meta for k in REF_KEYS):
-            return {k: float(meta[k]) for k in REF_KEYS} | {"from": str(local)}
+            return _ref(meta) | {"from": str(local)}
     raise SystemExit("no reference: train a model first or pass --reference meta.json")
 
 
 def decide(fb: pd.DataFrame, traffic: pd.DataFrame, ref: dict, cfg: dict) -> dict:
     acc, n_reviewed = reviewed_accuracy(fb, int(cfg["window"]))
     out = {"n_reviewed": n_reviewed, "online_accuracy": acc, "reasons": []}
-    if acc is not None and n_reviewed >= cfg["min_reviewed"] and acc < cfg["min_accuracy"]:
-        out["reasons"].append(
-            f"online accuracy {acc:.3f} < {cfg['min_accuracy']} over {n_reviewed} reviewed"
-        )
+    baseline = ref.get("ref_accuracy")
+    max_drop = float(cfg.get("max_accuracy_drop", 0.05))
+    if baseline is not None:
+        out["accuracy_baseline"] = baseline
+        if acc is not None:
+            out["accuracy_drop"] = round(baseline - acc, 4)
+    if acc is not None and n_reviewed >= cfg["min_reviewed"]:
+        if baseline is not None and baseline - acc > max_drop:
+            out["reasons"].append(
+                f"online accuracy {acc:.3f} is {baseline - acc:.3f} below the production "
+                f"baseline {baseline:.3f} (max drop {max_drop}) over {n_reviewed} reviewed"
+            )
+        if acc < cfg["min_accuracy"]:
+            out["reasons"].append(
+                f"online accuracy {acc:.3f} < {cfg['min_accuracy']} over {n_reviewed} reviewed"
+            )
 
     conf = pd.to_numeric(traffic.get("confidence", pd.Series(dtype=float)), errors="coerce")
     conf = conf.dropna().head(int(cfg["traffic_window"]))

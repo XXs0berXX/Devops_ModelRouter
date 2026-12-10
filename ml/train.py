@@ -206,6 +206,7 @@ REGISTER_TAGS = (
     "data_hash",
     "ref_mean_confidence",
     "ref_below_tau_rate",
+    "ref_accuracy",
 )
 
 
@@ -226,6 +227,8 @@ def write_reference(model, classes: list[str], test: pd.DataFrame, tau: float) -
     return {
         "ref_mean_confidence": round(float(conf.mean()), 4),
         "ref_below_tau_rate": round(float((conf < tau).mean()), 4),
+        # online-accuracy baseline for detect.py (top-route accuracy on the test split)
+        "ref_accuracy": round(float((ref["predicted_route"] == ref["route"]).mean()), 4),
     }
 
 
