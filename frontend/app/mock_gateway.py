@@ -13,6 +13,7 @@ import time
 import uuid
 from datetime import UTC, datetime
 
+from .corebank import CorebankClient, CorebankError
 from .gateway import check_image, feedback_body
 from .models import (
     AuditRow,
@@ -20,6 +21,7 @@ from .models import (
     Decision,
     Handoff,
     ModelVersion,
+    OtpAction,
     Policy,
 )
 
@@ -84,8 +86,14 @@ def _now() -> str:
     return datetime.now(UTC).isoformat(timespec="seconds")
 
 
+BLOCK_CARD = re.compile(r"\bblock\b.*\bcard\b|\bcard\b.*\bblock\b", re.IGNORECASE)
+
+
 class MockGateway:
-    def __init__(self) -> None:
+    def __init__(self, corebank: CorebankClient | None = None) -> None:
+        # With corebank, "block my card" starts a real corebank card block, so the
+        # OTP step on a laptop is the real one. Without it, every reply is canned.
+        self._corebank = corebank
         self._lock = threading.Lock()  # Streamlit runs each browser session in its own thread
         self._audit: list[AuditRow] = []
         self._handoff_reason: dict[str, str] = {}
@@ -103,6 +111,9 @@ class MockGateway:
         started = time.perf_counter()
         route, confidence, reason = route_message(message, image is not None)
         backend, model = BACKENDS[route]
+        reply, action = REPLIES[route], None
+        if route == "slm" and customer_id and BLOCK_CARD.search(message):
+            reply, action = self._block_card(customer_id)
         latency_ms = round((time.perf_counter() - started) * 1000)  # measured, not made up
         decision = Decision(
             reason=reason,
@@ -134,12 +145,38 @@ class MockGateway:
             if route == "handoff":
                 self._handoff_reason[message_id] = reason.split(":")[0]
         return ChatResponse(
-            reply=REPLIES[route],
+            reply=reply,
             route=route,
             confidence=confidence,
             decision=decision,
             message_id=message_id,
+            action=action,
         )
+
+    def _block_card(self, customer_id: str) -> tuple[str, OtpAction | None]:
+        """What the real gateway does: ask corebank to block the card, pass on the OTP step."""
+        if self._corebank is None:
+            return REPLIES["slm"], None
+        try:
+            cards = [c for c in self._corebank.cards(customer_id) if c.get("status") == "active"]
+            if not cards:
+                return "All your cards are already blocked.", None
+            card = cards[0]
+            otp = self._corebank.block_card(card["id"], customer_id)
+        except CorebankError as e:
+            return f"I couldn't start the card block: {e} (mock gateway)", None
+        # Copy the challenge but never the demo code (contract §1).
+        action = OtpAction(
+            status="otp_required",
+            challenge_id=otp["challenge_id"],
+            sent_to=otp.get("sent_to"),
+            expires_at=otp.get("expires_at"),
+        )
+        reply = (
+            f"To block your card ending {card.get('last4', '')}, enter the code "
+            f"sent to {otp.get('sent_to', 'your phone')}."
+        )
+        return reply, action
 
     def feedback(
         self,

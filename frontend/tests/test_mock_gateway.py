@@ -1,6 +1,10 @@
+import httpx
 import pytest
+from app.corebank import CorebankClient
 from app.gateway import GatewayError
 from app.mock_gateway import MockGateway, mask, route_message
+
+from .fakes import Recorder
 
 
 @pytest.mark.parametrize(
@@ -103,3 +107,53 @@ def test_policy_and_models():
     assert policy.effective_threshold == 0.76  # max(policy, model tau)
     assert policy.routes["llm"]["require_masking"] is True
     assert {m.alias for m in gw.models()} == {"production", "challenger"}
+
+
+def fake_corebank(cards, block=None):
+    otp = {
+        "status": "otp_required",
+        "challenge_id": "ch-9",
+        "sent_to": "+92******4567",
+        "expires_at": "2026-12-10T12:05:00Z",
+        "demo_code": "123456",
+    }
+    rec = Recorder(
+        {
+            ("GET", "/v1/customers/C0001/cards"): httpx.Response(200, json=cards),
+            ("POST", "/v1/cards/K1/block"): block or httpx.Response(202, json=otp),
+        }
+    )
+    return CorebankClient("http://cb", "k", transport=rec.transport), rec
+
+
+def test_block_my_card_starts_a_real_corebank_otp():
+    cb, rec = fake_corebank([{"id": "K1", "last4": "4417", "status": "active"}])
+    r = MockGateway(corebank=cb).chat("Please block my card", "C0001")
+    assert r.route == "slm"
+    assert r.action is not None
+    assert r.action.challenge_id == "ch-9"
+    assert r.action.sent_to == "+92******4567"
+    assert "4417" in r.reply
+    assert "123456" not in r.reply  # the demo code is never passed on
+    assert rec.requests[-1].url.path == "/v1/cards/K1/block"
+
+
+def test_block_card_when_all_cards_are_blocked_or_corebank_fails():
+    cb, _ = fake_corebank([{"id": "K1", "last4": "4417", "status": "blocked"}])
+    r = MockGateway(corebank=cb).chat("block my card", "C0001")
+    assert r.action is None
+    assert "already blocked" in r.reply
+    cb, _ = fake_corebank(
+        [{"id": "K1", "last4": "4417", "status": "active"}],
+        block=httpx.Response(500, json={"detail": "down"}),
+    )
+    r = MockGateway(corebank=cb).chat("block my card", "C0001")
+    assert r.action is None
+    assert "couldn't start the card block" in r.reply
+
+
+def test_no_otp_without_corebank_or_customer():
+    assert MockGateway().chat("block my card", "C0001").action is None
+    cb, rec = fake_corebank([{"id": "K1", "last4": "4417", "status": "active"}])
+    assert MockGateway(corebank=cb).chat("block my card", None).action is None
+    assert rec.requests == []

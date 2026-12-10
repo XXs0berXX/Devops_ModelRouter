@@ -84,3 +84,27 @@ def test_sms_inbox():
 def test_sms_inbox_empty_when_demo_mode_is_off():
     cb, _ = make({})  # corebank answers 404 outside demo mode
     assert cb.sms_inbox("+923001234567", "C0001") == []
+
+
+def test_cards_and_block_card():
+    cards = [{"id": "K1", "last4": "4417", "status": "active"}]
+    otp = {"status": "otp_required", "challenge_id": "ch-1", "sent_to": "+92***67"}
+    cb, rec = make(
+        {
+            ("GET", "/v1/customers/C0001/cards"): httpx.Response(200, json=cards),
+            ("POST", "/v1/cards/K1/block"): httpx.Response(202, json=otp),
+        }
+    )
+    assert cb.cards("C0001") == cards
+    assert cb.block_card("K1", "C0001")["challenge_id"] == "ch-1"
+    assert rec.last_json() == {"reason": "customer_request"}
+    assert rec.requests[-1].headers["X-Customer-Id"] == "C0001"
+
+
+def test_block_card_errors():
+    cb, _ = make({("POST", "/v1/cards/K1/block"): httpx.Response(409, json={"detail": "Already"})})
+    with pytest.raises(CorebankError, match="Already"):
+        cb.block_card("K1", "C0001")
+    cb, _ = make({})
+    with pytest.raises(CorebankError):
+        cb.cards("C0001")

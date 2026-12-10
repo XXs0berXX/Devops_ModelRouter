@@ -188,7 +188,9 @@ class HttpGateway:
 def get_gateway(settings: Settings | None = None) -> GatewayClient:
     settings = settings or get_settings()
     if settings.gateway_mode == "mock":
+        from .corebank import CorebankClient
         from .mock_gateway import MockGateway
 
-        return MockGateway()
+        corebank = CorebankClient(settings.corebank_url, settings.corebank_api_key, timeout=10)
+        return MockGateway(corebank=corebank)
     return HttpGateway(settings.gateway_url, timeout=settings.timeout_seconds)

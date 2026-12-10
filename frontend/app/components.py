@@ -9,11 +9,13 @@ from __future__ import annotations
 import html
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from typing import Any
 
 import streamlit as st
 
 from .models import ChatResponse
+from .ui import PKT
 
 # Small stroke icons (24x24), drawn in the current text colour. No emoji anywhere.
 _SVG = (
@@ -155,13 +157,48 @@ def decision_html(resp: ChatResponse, source: str) -> str:
 
 
 # ---------------------------------------------------------------- Streamlit parts
-def user_message(i: int, text: str) -> None:
+def split_prompt(value: Any) -> tuple[str, bytes | None] | None:
+    """Text and optional photo from st.chat_input (or a plain string from a suggestion)."""
+    if value is None:
+        return None
+    if isinstance(value, str):
+        text, image = value, None
+    else:
+        files = list(getattr(value, "files", None) or [])
+        text = getattr(value, "text", "") or ""
+        image = files[0].getvalue() if files else None
+    text = text.strip()
+    if not text and image is None:
+        return None
+    return text, image
+
+
+def user_message(i: int, text: str, image: bytes | None = None) -> None:
     # Plain, escaped text in our own bubble (customers' text is never rendered as markup).
     with st.container(key=f"msg-user-{i}"):
-        st.html(f'<div class="bubble-user">{html.escape(text)}</div>')
+        if image is not None:
+            st.image(image, width=220)
+        if text:
+            st.html(f'<div class="bubble-user">{html.escape(text)}</div>')
 
 
-def bot_message(i: int, entry: dict, threshold: float | None, animate: bool, source: str) -> None:
+@dataclass(frozen=True)
+class ReplyActions:
+    """What the buttons under a reply do. Home.py supplies them."""
+
+    on_vote: Callable[[int, str], None]
+    on_verify: Callable[[int, str], None]
+    sms_inbox: Callable[[], list[dict]]
+
+
+def bot_message(
+    i: int,
+    entry: dict,
+    threshold: float | None,
+    animate: bool,
+    source: str,
+    actions: ReplyActions,
+) -> None:
     resp: ChatResponse | None = entry.get("resp")
     if resp is None:  # the gateway failed
         with st.container(key=f"msg-error-{i}"):
@@ -169,9 +206,95 @@ def bot_message(i: int, entry: dict, threshold: float | None, animate: bool, sou
         return
     with st.container(key=f"msg-bot-{i}"):
         st.markdown(resp.reply)
+        if resp.action is not None and resp.action.status == "otp_required":
+            otp_box(i, entry, actions)
         st.html(route_trail_html(resp, threshold, animate))
         with st.expander("Why this route", icon=":material/route:"):
             st.html(decision_html(resp, source))
+        feedback_row(i, entry, actions.on_vote)
+
+
+def feedback_row(i: int, entry: dict, on_vote: Callable[[int, str], None]) -> None:
+    resp: ChatResponse = entry["resp"]
+    rating = entry.get("rating")
+    waiting = resp.message_id is None  # today's placeholder gateway sends no message id
+    tip = "Feedback needs a message id from the gateway" if waiting else None
+    with st.container(key=f"fb-{i}", horizontal=True, vertical_alignment="center"):
+        for value, ic, label in (
+            ("up", "thumb_up", "Helpful"),
+            ("down", "thumb_down", "Not helpful"),
+        ):
+            st.button(
+                "",
+                key=f"fb-{value}-{i}",
+                icon=f":material/{ic}:",
+                help=tip or label,
+                type="primary" if rating == value else "tertiary",
+                disabled=waiting or rating == value,
+                on_click=on_vote,
+                args=(i, value),
+            )
+        if rating:
+            st.caption("Thanks for the feedback.")
+
+
+OTP_FINAL = {404, 409, 410, 423}  # unknown, already used, expired, locked: no retry
+
+
+def _clock(expires_at: str | None) -> str | None:
+    if not expires_at:
+        return None
+    try:
+        when = datetime.fromisoformat(expires_at.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if when.tzinfo is None:
+        when = when.replace(tzinfo=UTC)
+    return when.astimezone(PKT).strftime("%H:%M")
+
+
+def otp_box(i: int, entry: dict, actions: ReplyActions) -> None:
+    resp: ChatResponse = entry["resp"]
+    action = resp.action
+    assert action is not None
+    otp = entry.get("otp", {})
+    with st.container(key=f"otp-{i}"):
+        if otp.get("status") == "done":
+            st.markdown(f":material/check_circle: {otp.get('message') or 'Confirmed.'}")
+            return
+        if otp.get("status") == "failed":
+            st.markdown(f":material/block: {otp.get('message')}")
+            return
+        sent_to = action.sent_to or "your phone"
+        expires = _clock(action.expires_at)
+        st.markdown(f":material/lock: **Enter the 6-digit code sent to {sent_to}**")
+        if expires:
+            st.caption(f"The code expires at {expires} (Pakistan time).")
+        with (
+            st.form(key=f"otp-form-{i}", border=False, clear_on_submit=True),
+            st.container(horizontal=True, vertical_alignment="bottom"),
+        ):
+            code = st.text_input(
+                "Code",
+                key=f"otp-code-{i}",
+                max_chars=6,
+                placeholder="000000",
+                label_visibility="collapsed",
+            )
+            confirmed = st.form_submit_button("Confirm", icon=":material/check:", type="primary")
+        if confirmed:
+            actions.on_verify(i, code)
+            st.rerun()
+        if otp.get("error"):
+            st.caption(f":material/error: {otp['error']}")
+        messages = actions.sms_inbox()
+        if messages:
+            with st.expander("SMS inbox (demo)", icon=":material/sms:"):
+                for m in messages:
+                    st.html(
+                        f'<div class="sms"><span>{html.escape(str(m.get("created_at", "")))}</span>'
+                        f"{html.escape(str(m.get('message', '')))}</div>"
+                    )
 
 
 def thinking() -> None:

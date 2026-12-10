@@ -82,6 +82,26 @@ class CorebankClient:
             raise OtpRejected(r.status_code, self._detail(r))
         raise CorebankError(f"OTP check failed: {self._detail(r)}")
 
+    # The two calls below are what the real gateway does for "block my card". The
+    # frontend never calls them on the live site: only MockGateway uses them, so the
+    # OTP flow on a laptop is a real corebank OTP, end to end.
+    def cards(self, customer_id: str) -> list[dict[str, Any]]:
+        r = self._request("GET", f"/v1/customers/{customer_id}/cards", customer_id)
+        if r.status_code != 200:
+            raise CorebankError(f"Card list failed: {self._detail(r)}")
+        return r.json()
+
+    def block_card(
+        self, card_id: str, customer_id: str, reason: str = "customer_request"
+    ) -> dict[str, Any]:
+        """Start a card block. Corebank answers 202 with an OTP challenge."""
+        r = self._request(
+            "POST", f"/v1/cards/{card_id}/block", customer_id, json={"reason": reason}
+        )
+        if r.status_code != 202:
+            raise CorebankError(f"Card block failed: {self._detail(r)}")
+        return r.json()
+
     def sms_inbox(self, phone: str, customer_id: str, limit: int = 5) -> list[dict[str, Any]]:
         """Demo SMS messages sent to this phone, newest first. Empty when demo mode is off."""
         r = self._request(

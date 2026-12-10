@@ -22,6 +22,11 @@ GATEWAY_MODE=mock COREBANK_URL=http://localhost:8100 COREBANK_API_KEY=dev-coreba
 | `COREBANK_API_KEY` | empty | Corebank `X-API-Key` |
 | `FRONTEND_HTTP_TIMEOUT` | `60` | Seconds to wait for the gateway |
 
+With `GATEWAY_MODE=mock`, "block my card" starts a **real** corebank card block, so the OTP
+step works end to end: run corebank too (`make dev-lite`, or `COREBANK_URL=http://localhost:8100`).
+The code arrives in the demo "SMS inbox" under the OTP box. Without corebank, the mock says it
+couldn't start the block.
+
 With `GATEWAY_MODE=http`, anything the gateway doesn't offer yet shows a
 "Waiting for the gateway to add ..." notice instead of failing.
 

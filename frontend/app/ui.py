@@ -7,7 +7,7 @@ from datetime import UTC, datetime, timedelta, timezone
 import streamlit as st
 
 from .config import get_settings
-from .corebank import CorebankClient, CorebankError
+from .corebank import CorebankClient, CorebankError, CustomerInfo
 from .gateway import GatewayClient, GatewayError, get_gateway
 
 # Demo customers seeded by corebank. Corebank has no "list customers" endpoint.
@@ -32,16 +32,32 @@ def is_mock() -> bool:
 
 
 @st.cache_data(ttl=600, show_spinner=False)
-def _customer_name(customer_id: str) -> str:
+def _customer(customer_id: str) -> CustomerInfo:
     # Raises on failure; Streamlit doesn't cache exceptions, so the next run retries.
-    return corebank().customer(customer_id).full_name
+    return corebank().customer(customer_id)
+
+
+def persona(customer_id: str) -> CustomerInfo | None:
+    try:
+        return _customer(customer_id)
+    except CorebankError:
+        return None
 
 
 def persona_name(customer_id: str) -> str | None:
+    info = persona(customer_id)
+    return info.full_name if info else None
+
+
+def sms_inbox(customer_id: str) -> list[dict]:
+    """Demo SMS sent to this customer's phone (empty when corebank's demo mode is off)."""
+    info = persona(customer_id)
+    if info is None:
+        return []
     try:
-        return _customer_name(customer_id)
+        return corebank().sms_inbox(info.phone, customer_id)
     except CorebankError:
-        return None
+        return []
 
 
 def persona_label(customer_id: str) -> str:

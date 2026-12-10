@@ -114,3 +114,37 @@ def test_greeting_uses_pakistan_time(utc_hour, expected):
     now = datetime(2026, 12, 10, utc_hour, tzinfo=UTC)  # PKT = UTC+5
     assert greeting("Ayesha Khan", now) == f"{expected}, Ayesha"
     assert greeting(None, now) == expected
+
+
+class FakeUpload:
+    def __init__(self, data: bytes):
+        self.data = data
+
+    def getvalue(self) -> bytes:
+        return self.data
+
+
+class FakeChatValue:
+    def __init__(self, text, files):
+        self.text = text
+        self.files = files
+
+
+def test_split_prompt():
+    from app.components import split_prompt
+
+    assert split_prompt(None) is None
+    assert split_prompt("  hello ") == ("hello", None)
+    assert split_prompt("   ") is None
+    assert split_prompt(FakeChatValue("my CNIC", [FakeUpload(b"img")])) == ("my CNIC", b"img")
+    assert split_prompt(FakeChatValue("", [FakeUpload(b"img")])) == ("", b"img")  # photo only
+    assert split_prompt(FakeChatValue("", [])) is None
+
+
+def test_otp_expiry_is_shown_in_pakistan_time():
+    from app.components import _clock
+
+    assert _clock("2026-12-10T12:05:00Z") == "17:05"
+    assert _clock("2026-12-10T12:05:00") == "17:05"  # no zone: corebank uses UTC
+    assert _clock("not a date") is None
+    assert _clock(None) is None
