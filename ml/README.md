@@ -299,10 +299,18 @@ splits, models and feedback corrections live on the `ml-data` volume (`ML_STATE_
   retraining on every run.
 - `retrain.sh retrain` → `retrain.py`:
   1. feedback from Postgres → PII-masked labels;
-  2. **screening**: a label that disagrees with `@production` while production is more
-     than `retrain.screen_confidence` (0.9) sure goes to
+  2. **screening**: a label that disagrees with what `@production` would have
+     auto-routed (another route with confidence ≥ production's own τ;
+     `retrain.screen_confidence: tau`, the same principle as behaviour rule (b)) goes to
      `data/feedback/review_<time>.csv` for a second human check, not into training
-     (counted as `held_for_review` in `reports/retrain.json`);
+     (counted as `held_for_review`, with the threshold used, in `reports/retrain.json`).
+     Why τ and not a fixed 0.9: on the demo's wrong labels, 0.9 held 81 of 112 and let
+     through 28 that production would have auto-routed elsewhere at 0.76–0.9; τ holds 95
+     of 112, at the cost of 3 of 32 correct corrections waiting for a second look (1 at
+     0.9). A held correct label only costs review time; a passed wrong one trains the
+     model. What τ cannot catch: wrong labels production agrees with (3 of 112) and
+     messages production is unsure of (14, below τ); the gate and behaviour check are
+     the next layers;
   3. retrain → quality gate vs `@production` (above), plus a **behaviour regression
      check** defined by the live outcome (each model auto-routes at ≥ its own τ, else
      the gateway asks to clarify). A `behaviour.py` case is a regression if
@@ -335,7 +343,7 @@ labels never grade a model. Both were real bugs found by the demo below.
 
 | layer | what it did |
 |---|---|
-| 1. screening (`retrain.screen_confidence` 0.9) | held **81 of 112** for review; 31 reached training |
+| 1. screening (measured at the earlier fixed 0.9; production τ 0.76 holds 95 of 112 on the same v1) | held **81 of 112** for review; 31 reached training |
 | 2. metric gate | test macro-F1 0.9202 vs 0.9285 (**−0.008**, inside the 0.01 tolerance), auto-route precision 0.963: **passed** |
 | 3. behaviour check | (a) 0 of 187 confident cases lost; (b) **7 of 32** cases production gets right or clarifies would now be auto-routed wrongly (*"please block my debit card"* and 6 variants → rag): **rejected** |
 | 4. shadow comparison (`promote.py`) | not reached; would compare on labelled live traffic before `@production` moves |

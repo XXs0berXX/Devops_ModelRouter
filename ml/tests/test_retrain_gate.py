@@ -57,6 +57,19 @@ def test_screen_holds_confident_disagreements_only():
     assert review.iloc[0]["production_confidence"] == 0.95
 
 
+def test_screen_threshold_tau_uses_production_tau():
+    prod = FakeModel(tau=0.76)
+    assert retrain.screen_threshold("tau", prod) == 0.76
+    assert retrain.screen_threshold(0.9, prod) == 0.9
+    assert retrain.screen_threshold(None, prod) is None
+    assert retrain.screen_threshold("tau", None) is None
+    new = pd.DataFrame({"text": ["at tau", "below tau"], "route": ["llm", "llm"]})
+    prod.answers = {"at tau": ("slm", 0.76), "below tau": ("slm", 0.75)}
+    keep, review = retrain.screen_labels(new, prod, retrain.screen_threshold("tau", prod))
+    assert list(review["text"]) == ["at tau"]  # production would auto-route it: >= tau
+    assert list(keep["text"]) == ["below tau"]  # production would ask to clarify
+
+
 def test_screen_is_off_without_production_or_threshold():
     new = pd.DataFrame({"text": ["a"], "route": ["llm"]})
     for prod, conf in ((None, 0.9), (FakeModel({"a": ("slm", 0.99)}), None)):

@@ -5,9 +5,10 @@ isolated network: the base data is baked into the image, feedback comes from Pos
 models go to the MLflow server. Locally it works the same with a CSV export.
 
   1. read feedback (agent route corrections, thumbs up); mask PII
-  2. screen: a label that disagrees with @production when production is very sure
-     (confidence > retrain.screen_confidence) goes to data/feedback/review_<time>.csv for
-     a second human check instead of training; the rest is appended to corrections.csv
+  2. screen: a label that disagrees with what @production would have auto-routed (a
+     different route with confidence >= production's tau; retrain.screen_confidence)
+     goes to data/feedback/review_<time>.csv for a second human check instead of
+     training; the rest is appended to corrections.csv
      (in ML_STATE_DIR, so labels pile up across runs)
   3. label -> validate -> split -> train
   4. evaluate against @production and apply quality_gate.yaml, plus a behaviour check:
@@ -96,18 +97,33 @@ def append_corrections(new: pd.DataFrame) -> int:
     return len(both) - len(old)
 
 
+def screen_threshold(setting, production: model_io.LoadedModel | None) -> float | None:
+    """retrain.screen_confidence: "tau" = production's own tau (hold what production would
+    have auto-routed elsewhere; same principle as behaviour rule (b)), a number = fixed,
+    null = screening off."""
+    if production is None or setting is None:
+        return None
+    if str(setting).lower() == "tau":
+        tau = production.meta.get("tau")
+        if tau in (None, ""):
+            raise ValueError(f"{production.version}: no tau tag to screen with")
+        return float(tau)
+    return float(setting)
+
+
 def screen_labels(
     new: pd.DataFrame, production: model_io.LoadedModel | None, min_confidence: float | None
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Split new labels into (train on these, hold for review). Held: @production routes the
-    message elsewhere with confidence > min_confidence. Either the agent slipped or
-    production is confidently wrong; one more human look decides, not the next retrain."""
+    message elsewhere with confidence >= min_confidence, i.e. it would have auto-routed it
+    differently. Either the agent slipped or production is confidently wrong; one more
+    human look decides, not the next retrain."""
     if production is None or min_confidence is None or new.empty:
         return new, new.iloc[0:0]
     proba = production.predict_proba(new["text"])
     pred = np.asarray(production.classes)[proba.argmax(axis=1)]
     conf = proba.max(axis=1)
-    held = (conf > min_confidence) & (pred != new["route"].to_numpy())
+    held = (conf >= min_confidence) & (pred != new["route"].to_numpy())
     review = new[held].assign(
         production_route=pred[held], production_confidence=np.round(conf[held], 3)
     )
@@ -150,14 +166,19 @@ def main(argv=None) -> int:
     production = evaluate.production_model(f"models:/{name}@production") if has_production else None
 
     new, stats = new_labels(read_feedback(args), args.use_thumbs_up)
-    new, review = screen_labels(new, production, params.get("retrain", {}).get("screen_confidence"))
+    threshold = screen_threshold(params.get("retrain", {}).get("screen_confidence"), production)
+    new, review = screen_labels(new, production, threshold)
+    stats["screen_threshold"] = threshold
     stats["held_for_review"] = len(review)
     if len(review):
         path = CORRECTIONS.parent / f"review_{STAMP}.csv"
         path.parent.mkdir(parents=True, exist_ok=True)
         review.to_csv(path, index=False)
         stats["review_file"] = str(path)
-        print(f"{len(review)} labels disagree with a confident @production -> {path}")
+        print(
+            f"{len(review)} labels disagree with what @production would auto-route "
+            f"(confidence >= {threshold}) -> {path}"
+        )
     before = CORRECTIONS.read_bytes() if CORRECTIONS.exists() else None
     stats["new_unique_labels"] = append_corrections(new)
     print(stats, "| production model exists:", has_production)
