@@ -286,7 +286,7 @@ stages:
     outs:
     - path: models/router
       hash: md5
-      md5: 312d2d9d1390426ec151bce0f7d5bfa2.dir
+      md5: f8c99515d12f61714aa80b756c359f6c.dir
       size: 892687
       nfiles: 2
     - path: reports/confusion_test.png
@@ -295,8 +295,8 @@ stages:
       size: 20151
     - path: reports/train_metrics.json
       hash: md5
-      md5: 6dde04068245b37ceaa968fd747332f5
-      size: 2003
+      md5: ed71df1cbcf9cb87dfe2d10888ba3ba9
+      size: 2002
   evaluate:
     cmd: python evaluate.py --output reports/metrics.json
     deps:
@@ -315,11 +315,11 @@ stages:
       size: 1544
     - path: models/router
       hash: md5
-      md5: 312d2d9d1390426ec151bce0f7d5bfa2.dir
+      md5: f8c99515d12f61714aa80b756c359f6c.dir
       size: 892687
       nfiles: 2
     outs:
     - path: reports/metrics.json
       hash: md5
-      md5: 3c288cfeadc1a0944c0ab758c6d3e76f
+      md5: 1b2e8ebfd837ec0e1a6b73e7e6826d52
       size: 405

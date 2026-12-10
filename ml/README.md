@@ -198,27 +198,28 @@ corrections of this exact kind are what the loop is for.
 
 ## Model comparison (deployed: `tfidf_wordchar_lr`)
 
-*Measured on the earlier data (before route-neutral noise and LR tuning, C = 5); the
-choice of model family stands, the deployed numbers are in "Final model" above.*
+The model is **chosen by 5-fold CV and the test split only**; the team set is reported
+but not used to choose. The two TF-IDF columns are measured on the **final pipeline**
+(route-neutral training-only noise, Bitext 40, LR C = 20 balanced; `train.py --only
+<candidate>`; test split 766 rows). The `tfidf_lgbm` and `embed_lr` columns were
+**measured on the earlier pipeline** (handoff-only noise, LR C = 5, test split 822 rows)
+and not rerun, so compare them with the TF-IDF columns only roughly. Peak memory = a fresh
+Python process that loads the model and routes 61 messages one at a time, as the gateway
+does.
 
-All four candidates on the same data (`train.py --only <candidate>`, MLflow runs in
-`mlruns/`). The model is **chosen by 5-fold CV and the test split only**; the team set is
-reported but not used to choose. Peak memory = a fresh Python process that loads the model
-and routes 61 messages one at a time, as the gateway does.
-
-| | `tfidf_wordchar_lr` | `tfidf_char_lr` | `tfidf_lgbm` | `embed_lr` |
+| | `tfidf_wordchar_lr` | `tfidf_char_lr` | `tfidf_lgbm` (earlier pipeline) | `embed_lr` (earlier pipeline) |
 |---|---|---|---|---|
-| 5-fold CV macro-F1 (plain / calibrated) | **0.913** / 0.915 | 0.897 / 0.900 | 0.907 / 0.910 | 0.890 / – |
-| test macro-F1 (822) | **0.926** | 0.898 | 0.917 ¹ | 0.900 |
-| test auto-route precision | 0.963 | 0.969 | 0.968 | 0.965 |
-| test coverage (≥ τ) | **88.6%** | 82.1% | 87.6% | 75.4% |
-| τ | 0.65 | 0.68 | 0.97 | 0.76 |
-| team macro-F1 (not used to choose) | 0.790 | 0.770 | 0.726 | 0.778 |
-| model size | 0.95 MB | 0.63 MB | 6.4 MB | 0.01 MB + 88 MB transformer |
-| ms / message (CPU, one at a time) | 2.3 | 1.3 | 5.9 | 18.4 |
-| peak memory, fresh process | **155 MB** | 153 MB | 173 MB | 557 MB |
-| cold load + first message | 2.9 s | 2.8 s | – ¹ | 16.4 s |
-| training time (5-fold CV + refit) | ~2 min | ~1 min | ~33 min | ~2.5 min ² |
+| 5-fold CV macro-F1 (plain / calibrated) | **0.908** / 0.906 | 0.886 / 0.886 | 0.907 / 0.910 | 0.890 / – |
+| test macro-F1 | **0.928** (766) | 0.903 (766) | 0.917 ¹ (822) | 0.900 (822) |
+| test auto-route precision | 0.967 | 0.973 | 0.968 | 0.965 |
+| test coverage (≥ τ) | **86.3%** | 81.7% | 87.6% | 75.4% |
+| τ | 0.76 | 0.78 | 0.97 | 0.76 |
+| team macro-F1 (not used to choose) | 0.791 | 0.820 | 0.726 | 0.778 |
+| model size | 0.89 MB | 0.59 MB | 6.4 MB | 0.01 MB + 88 MB transformer |
+| ms / message (CPU, one at a time) | 2.4 | 1.4 | 5.9 | 18.4 |
+| peak memory, fresh process | 155 MB | 153 MB | 173 MB | 557 MB |
+| cold load + first message | 3.2 s | 3.2 s | – ¹ | 16.4 s |
+| training time (5-fold CV plain + calibrated, refit) | ~1.3 min | ~1.1 min | ~33 min | ~2.5 min ² |
 
 ¹ Refit by `scripts/refit_lgbm.py` (τ from its CV run, no CV redone): on Windows,
 LightGBM 4.7.0 crashes in `train.py`'s final refit (`OSError: access violation`) when
@@ -226,13 +227,19 @@ pandas is imported before lightgbm, so that script imports lightgbm first. It im
 lightgbm (and scikit-learn) before timing, so its cold-load time is not comparable.
 ² With the training-only embedding cache (`ROUTER_EMBED_CACHE`, set by `train.py`).
 
+`tfidf_char_lr` scores higher on the team set (0.820 vs 0.791) but lower on CV (−0.022)
+and test (−0.025). Following the rule, it is not chosen; on 100 team messages the gap is
+within noise (±~0.06), but it is worth re-checking once real agent-reviewed traffic
+exists.
+
 **Recommendation for the 8 GB VM with a 1 GB gateway memory limit: `tfidf_wordchar_lr`.**
-It is best on CV and on the test split, has the widest coverage at the same ≥ 0.95
-precision, needs only scikit-learn in the gateway, and uses ~155 MB at 2 ms a message.
+It is best on CV and on the test split, has the widest coverage of the TF-IDF models at
+≥ 0.95 precision, needs only scikit-learn in the gateway, and uses ~155 MB at ~2.4 ms a
+message.
 `tfidf_lgbm` comes close on test (0.917) but not on CV, at 7× the size, 2.5× the latency,
 a τ of 0.97 (its probabilities bunch near 0 and 1) and ~15× the training time.
-Embeddings did *not* do better here, not even on the varied team messages (0.778 vs
-0.790). Deploying them would cost: torch and sentence-transformers in the gateway
+Embeddings did *not* do better on the earlier pipeline, not even on the varied team
+messages (0.778 vs 0.790). Deploying them would cost: torch and sentence-transformers in the gateway
 image (several hundred MB more, even with CPU-only torch), +400 MB of
 gateway memory (557 vs 155 MB, over half the 1 GB limit), 8× the latency, a 16 s cold
 start, and the model download baked into the image (no internet on the VM).
