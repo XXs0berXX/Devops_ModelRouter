@@ -1,5 +1,5 @@
 {
-  "model_version": "tfidf_wordchar_lr-be1d299b6d3a-202612102237",
+  "model_version": "tfidf_wordchar_lr-be1d299b6d3a-202612102253",
   "macro_f1": 0.9285,
   "production_macro_f1": null,
   "auto_route_precision": 0.9667,
@@ -12,6 +12,31 @@
     "llm": 0.9378,
     "rag": 0.9342,
     "slm": 0.9496
+  },
+  "pipeline": {
+    "candidate": "tfidf_wordchar_lr",
+    "data_hash": "be1d299b6d3a",
+    "sources": {
+      "banking77_per_intent": 40,
+      "clinc_per_intent": 40,
+      "clinc_oos_n": 150,
+      "bitext_per_intent": 40,
+      "cfpb_n": 0,
+      "rag_n": 200,
+      "handoff_seeds": "every seed once"
+    },
+    "augment": {
+      "route_neutral_training_only": true,
+      "affix_rate": 0.3,
+      "lower_rate": 0.15,
+      "drop_punct_rate": 0.15
+    },
+    "split": "stable hash of the original text, feedback -> train only",
+    "lr": {
+      "C": 20.0,
+      "class_weight": "balanced"
+    },
+    "name": "v3 final (route-neutral training-only noise, LR C=20)"
   },
   "team_test_macro_f1": 0.7912,
   "n_team_test": 100

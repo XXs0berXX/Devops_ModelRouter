@@ -14,5 +14,16 @@
     "slm": 0.9143
   },
   "team_test_macro_f1": 0.7202,
-  "n_team_test": 100
+  "n_team_test": 100,
+  "pipeline": {
+    "name": "v0 baseline (first pipeline)",
+    "sources": "Banking77 40/intent + template RAG questions 200 + generated handoff 200 (route-specific noise)",
+    "split": "stratified random split (train_test_split), 522 test rows",
+    "lr": {
+      "C": 5.0,
+      "class_weight": "balanced"
+    },
+    "tau": "val split",
+    "comparable_to_final": "roughly only: different data, split and test rows"
+  }
 }

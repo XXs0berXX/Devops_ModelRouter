@@ -72,6 +72,29 @@ def production_model(uri: str | None) -> model_io.LoadedModel | None:
         return None
 
 
+def pipeline_summary(meta: dict) -> dict:
+    """Which pipeline produced these numbers: metrics from different pipelines (sources,
+    noise, split, LR settings) are only roughly comparable."""
+    p = load_params()
+    d = p["data"]
+    return {
+        "candidate": meta.get("candidate"),
+        "data_hash": meta.get("data_hash"),
+        "sources": {
+            "banking77_per_intent": d.get("banking77_per_intent"),
+            "clinc_per_intent": d.get("clinc_per_intent"),
+            "clinc_oos_n": d.get("clinc_oos_n"),
+            "bitext_per_intent": d.get("bitext_per_intent"),
+            "cfpb_n": d.get("cfpb_n"),
+            "rag_n": d.get("rag_n"),
+            "handoff_seeds": "every seed once",
+        },
+        "augment": {"route_neutral_training_only": True, **(d.get("augment") or {})},
+        "split": "stable hash of the original text, feedback -> train only",
+        "lr": p["train"].get("lr"),
+    }
+
+
 def run(candidate: model_io.LoadedModel, production: model_io.LoadedModel | None) -> dict:
     test = pd.read_csv(PROCESSED / "test.csv")
     team = pd.read_csv(PROCESSED / "team_test.csv")
@@ -87,6 +110,7 @@ def run(candidate: model_io.LoadedModel, production: model_io.LoadedModel | None
         "accuracy": round(c["accuracy"], 4),
         "n_test": c["n"],
         "per_route_f1": {k[3:]: round(v, 4) for k, v in c.items() if k.startswith("f1_")},
+        "pipeline": pipeline_summary(candidate.meta),
     }
     if production is not None and production.version != candidate.version:
         p = score(production, test, float(production.meta.get("tau", tau)))

@@ -14,5 +14,16 @@
     "slm": 0.9397
   },
   "team_test_macro_f1": 0.7897,
-  "n_team_test": 100
+  "n_team_test": 100,
+  "pipeline": {
+    "name": "v2 (Banking77 + CLINC150 + Bitext, handoff-only noise)",
+    "sources": "Banking77 40, CLINC150 40 + 150 oos, Bitext 40, RAG 200, handoff 420 (handoff-only chat noise), CLINC freeze_account -> slm",
+    "split": "stable hash split, feedback -> train only, 822 test rows",
+    "lr": {
+      "C": 5.0,
+      "class_weight": "balanced"
+    },
+    "tau": "5-fold CV",
+    "comparable_to_final": "roughly only: test rows differ (noisy text, freeze_account)"
+  }
 }

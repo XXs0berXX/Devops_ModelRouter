@@ -164,6 +164,17 @@ copy in `reports/metrics_v3.json`): 5-fold CV macro-F1 **0.908**, test macro-F1
 **0.928** (766 rows), auto-route precision 0.967 at **τ = 0.76**, coverage 86.3%;
 team set 0.791 (reported, not used to choose). Gate passes.
 
+**Saved metrics, by pipeline.** Each `reports/metrics_*.json` has a `pipeline` field
+(`evaluate.py` now writes it into every `metrics.json`). They were measured on different
+data, splits and test rows, so compare them only roughly:
+
+| file | pipeline | test rows | test macro-F1 | τ | team |
+|---|---|---|---|---|---|
+| `metrics_baseline.json` | v0: Banking77 + generators, random split, τ on val | 522 | 0.899 | 0.53 | 0.720 |
+| `metrics_cfpb.json` | v0 + 500 CFPB narratives (negative result) | 597 | 0.909 | 0.51 | 0.614 |
+| `metrics_v2.json` | v2: + CLINC150 + Bitext, handoff-only noise, hash split, C = 5 | 822 | 0.926 | 0.65 | 0.790 |
+| `metrics_v3.json` | **final**: route-neutral training-only noise, C = 20 | 766 | 0.928 | 0.76 | 0.791 |
+
 Measured on the final model, scored on original text:
 
 | split | threshold | coverage | auto-route precision | wrongly auto-routed |
