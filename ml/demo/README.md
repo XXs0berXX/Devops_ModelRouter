@@ -8,8 +8,9 @@ with no real customers and no real PII.
 |---|---|
 | `feedback_good.csv` | 38 rows as the gateway would export them: 32 agent corrections (v1 gets 10 wrong, e.g. *"someone called pretending to be the bank and I gave them my OTP"* → `handoff`), 5 thumbs up, 1 thumbs down |
 | `feedback_bad.csv` | 112 deliberately wrong corrections (card actions labelled `rag`, fee questions `handoff`, disputes `slm`) |
-| `shadow.csv` | 100 labelled shadow messages with the routes @production (v1) and @challenger (v2) gave them: **new messages of the same kinds the agents corrected (40), plus unrelated traffic (60)**, labelled by the training data's conventions. None is in or near the training data: max similarity to anything the models train on (`labelled.csv` incl. seeds, original and augmented text, and `feedback_good.csv`) is **0.721** (median 0.448; character 3–5-gram TF-IDF cosine, `scripts/check_overlap.py`), below the 0.8 near-duplicate line and the team set's 0.777. `make_shadow.py` refuses to write a message at ≥ 0.8 |
+| `shadow.csv` | 300 labelled shadow messages with the routes @production (v1) and @challenger (v2) gave them: **new messages of the same kinds the agents corrected (120), plus unrelated traffic (180, 45 per route)**, written and labelled by the training data's conventions before any model scored them. None is in or near the training data: max similarity to anything the models train on (`labelled.csv` incl. seeds, original and augmented text, and `feedback_good.csv`) is **0.774** (median 0.443; character 3–5-gram TF-IDF cosine, `scripts/check_overlap.py`), below the 0.8 near-duplicate line; the team set's is 0.777. `make_shadow.py` refuses to write a message at ≥ 0.8 |
 | `run_demo.sh` | runs the steps below and stops if any exit code differs from the expected one |
+| `review.py` | stands in for the agent's second check of held labels: confirms (good batch) or rejects (bad batch) every row of the newest `review_<time>.csv` |
 | `make_feedback.py`, `make_shadow.py` | rebuild the CSVs (only needed if the base data or models change) |
 | `show_registry.py` | prints versions, aliases and tags |
 
@@ -33,7 +34,7 @@ export ML_STATE_DIR=/tmp/ml-demo-state      # empty folder: labels, splits, mode
 bash demo/run_demo.sh
 ```
 
-About 5 minutes on a laptop (four retrains).
+About 6 minutes on a laptop (four retrains).
 
 ## Steps and what you should see
 
@@ -41,27 +42,30 @@ About 5 minutes on a laptop (four retrains).
 |---|---|---|
 | 1 | `retrain.py` (no feedback) | gate passes, **v1** = `@challenger` + `@production` (test macro-F1 0.928, τ 0.76) |
 | 2 | `detect.py --feedback-csv demo/feedback_good.csv` | `RETRAIN: online accuracy 0.730 is 0.206 below the production baseline 0.936 (max drop 0.05) …; online accuracy 0.730 < 0.85 …`, **exit 10** (both the relative and the absolute check fire) |
-| 3 | `retrain.py --feedback-csv demo/feedback_good.csv` | 31 new labels, 1 held for review (it disagrees with a confident v1); macro-F1 0.9294 vs 0.9285, no behaviour regressions → **v2** = `@challenger` (τ 0.79) |
-| 4 | `promote.py --shadow-csv demo/shadow.csv` | `challenger 0.700 vs production 0.680 … paired bootstrap 95% CI [+0.000, +0.050], McNemar p 0.500, not significant` → **PROMOTED v2** (the demo rule only needs challenger ≥ production), v1 = `@previous`. On the corrected kinds v2 gets 0.825 vs 0.775; on unrelated traffic both get 0.617. The difference is 2 messages: **100 shadow messages cannot show a significant difference**; live, use 300–500 and require the CI's lower bound > 0 |
+| 3 | `retrain.py --feedback-csv demo/feedback_good.csv --screen-only` | **3 of 32** correct corrections held: v1 would auto-route them elsewhere (≥ τ 0.76), e.g. *"my phone was stolen and the thief is sending money from my banking app"* (handoff; v1 said slm 0.96). Nothing trained |
+| 3a | `review.py --decision confirm`, then `retrain.py … --confirmed-review reviewed_good.csv` | the reviewer confirms the 3; v2 trains on all **32** labels: macro-F1 0.9228 vs 0.9285 (−0.006, inside the tolerance), no behaviour regressions → **v2** = `@challenger` (τ 0.78). Without the review step the 29 left scored 0.9175 (−0.011) and failed the gate on noise |
+| 4 | `promote.py --shadow-csv demo/shadow.csv` | `challenger 0.663 vs production 0.657 … paired bootstrap 95% CI [-0.010, +0.027], McNemar p 0.727, not significant` → **PROMOTED v2** (the demo rule only needs challenger ≥ production), v1 = `@previous`. The models disagree on 8 of 300 messages (5 for v2, 3 for v1). By kind: corrected 0.750 vs 0.742 (CI [−0.025, +0.042]), unrelated 0.606 vs 0.600 (CI [−0.011, +0.028]). **Even 300 shadow messages do not show a significant difference here**; live, use 300–500 and require the CI's lower bound > 0, which v2 would not meet |
 | 5 | `promote.py --rollback` | v1 back to `@production`; v2 loses `@challenger` and is tagged `rolled_back`; a second `promote` has nothing to compare |
-| 6 | `retrain.py --feedback-csv demo/feedback_bad.csv` | **81 of 112** wrong labels held (`review_<time>.csv`). The model trained on the other 31 has macro-F1 0.9202 against 0.9285 (−0.008, inside the 0.01 tolerance) and auto-route precision 0.963, so the metric gate passes. The behaviour check fails it on rule (b): **7 of 32** cases v1 gets right or would clarify would now be auto-routed wrongly (*"please block my debit card"* and 6 variants → `rag` above the challenger's τ). Rule (a) finds 0 of 187. **Gate fails, exit 1, nothing registered**; the 31 labels move to `rejected_<time>.csv` |
+| 6 | `retrain.py --feedback-csv demo/feedback_bad.csv --screen-only`, `review.py --decision reject` | **95 of 112** wrong labels held (v1 would auto-route them elsewhere); the reviewer rejects all 95 |
+| 6a | `retrain.py … --confirmed-review reviewed_bad.csv --min-new 1` | 17 wrong labels remain. A normal run would skip training (17 < `--min-new` 20); the demo forces it to test the gate. Macro-F1 0.9160 vs 0.9285 (**−0.0125**, outside the tolerance) **and** behaviour rule (b) **7 of 32** cases (*"please block my debit card"* and 6 variants → `rag`); rule (a) 0 of 187. **Gate fails, exit 1, nothing registered**; the 17 labels move to `rejected_<time>.csv` |
 
-Final registry: v1 `@production`, v2 without aliases. Two runs from a clean server gave
-identical output (registry, tags, metrics, held and regressed cases); only timestamps and
-ms/message differ.
+Final registry: v1 `@production`, v2 without aliases. Everything is seeded: earlier
+versions of the demo gave identical output on two clean runs (registry, tags, metrics,
+held and regressed cases; only timestamps and ms/message differ).
 
-Step 6 shows the layers (see "Defence in layers" in `../README.md`). Screening holds 81
-of the 112 wrong labels; on test macro-F1 the model trained on the rest is within noise
-(−0.008); the behaviour check is what stops it. If a batch ever got past the gate, the
-shadow comparison (step 4) is the next layer before `@production` changes.
+Step 6 shows the layers (see "Defence in layers" in `../README.md`). Screening holds 95
+of the 112 wrong labels and the reviewer rejects them; the 17 that get through are caught
+by both the metric gate (just) and the behaviour check. If a batch ever got past the
+gate, the shadow comparison (step 4) is the next layer before `@production` changes.
 
-**Why shadow accuracy is only ~0.7.** The earlier `shadow.csv` reused 70 test-split
+**Why shadow accuracy is only ~0.66.** An earlier `shadow.csv` reused 70 test-split
 messages and close paraphrases of the agent corrections (50 of 110 were exact copies of
 training-data text, median similarity 0.82), which flattered both models (0.873 / 0.909).
-The new one is written from scratch and is as far from the training data as the team set
-is. On it the models do as on the team set: unfamiliar phrasing such as *"order me a 25
-leaf cheque book"* or *"set my IBFT limit to 200,000"* goes to handoff. That is the honest
-number for new traffic, and the reason the loop exists.
+The current one is written from scratch and is as far from the training data as the team
+set is. On it the models do as on the team set: unfamiliar phrasing such as *"order me a
+25 leaf cheque book"* or *"set my IBFT limit to 200,000"* goes to handoff, and unrelated
+everyday traffic is only 0.60 right. That is the honest number for new traffic, and the
+reason the loop exists.
 
 ## Bugs this demo found (fixed)
 
