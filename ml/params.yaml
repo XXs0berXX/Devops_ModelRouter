@@ -19,12 +19,19 @@ split:
 
 train:
   # Candidates that can be deployed: the gateway only needs scikit-learn to load them.
-  candidates: [tfidf_char_lr, tfidf_wordchar_lr]
+  # The first one is what CI trains for the quality gate: keep the usual winner first.
+  candidates: [tfidf_wordchar_lr, tfidf_char_lr]
   # Experiments for the MLflow comparison (python train.py --only embed_lr tfidf_lgbm).
   # embed_lr needs sentence-transformers, tfidf_lgbm needs lightgbm, in the gateway too.
   experimental: [embed_lr, tfidf_lgbm]
-  target_precision: 0.95   # tau is the lowest threshold where auto-routed precision >= this on val
+  # tau = lowest threshold where 5-fold out-of-fold auto-routed precision on train+val
+  # >= target_precision + tau_margin (headroom so it still holds on unseen data)
+  target_precision: 0.95
+  tau_margin: 0.01
   min_tau: 0.50            # never auto-route below this, even if precision allows it
+  cv_folds: 5              # model choice, tau and calibration all use this many folds
+  calibrate: false         # deploy the sigmoid-calibrated variant (both are always logged)
+  n_jobs: 4                # parallel CV fits (embed_lr always uses 1)
 
 # CI gate thresholds are in quality_gate.yaml (read by scripts/quality_gate.py and retrain.py).
 

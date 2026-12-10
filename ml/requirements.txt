@@ -2,6 +2,7 @@
 # scikit-learn is pinned to the same version as router/requirements.txt: the gateway
 # unpickles what the trainer pickles.
 scikit-learn==1.6.1
+scipy>=1.13,<1.16       # sklearn 1.6.1 passes iprint to L-BFGS: SciPy 1.16 deprecates it, 1.18 rejects it
 pandas>=2.2
 numpy>=2.0
 joblib>=1.4

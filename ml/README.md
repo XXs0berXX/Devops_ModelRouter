@@ -33,7 +33,7 @@ With DVC: `dvc init --subdir` once, then `dvc repro` runs all of the above.
 | label | `label.py` (+ `data/feedback/corrections.csv`) | `data/labelled.csv` |
 | validate | `validate.py`, fails on bad data | `reports/data_validation.json` |
 | split | `split.py`, stratified 70/15/15 + team test set | `data/processed/*.csv` |
-| train | `train.py`, every candidate is an MLflow run, τ chosen on val | `models/router/`, `reports/train_metrics.json` |
+| train | `train.py`, every candidate (plain + calibrated) is an MLflow run, choice and τ by 5-fold CV | `models/router/`, `reports/train_metrics.json` |
 | evaluate | `evaluate.py --output …` | `reports/metrics.json` |
 
 **Team test set (frozen):** `data/team/test_messages.csv` holds 100 hand-written messages,
@@ -88,9 +88,15 @@ more than 0.01. Result (`reports/source_selection.json`, mean of both deployable
 
 Both are kept. The cost on base rows (−0.010) is right at the limit. CLINC150 also helps
 on Bitext's phrasing (0.61 → 0.69), which it never saw.
-**τ:** the lowest threshold ≥ `train.min_tau` (0.50) where messages with confidence ≥ τ
-are routed correctly ≥ 95% of the time on val. Saved in `models/router/meta.json` and as
-the MLflow model-version tag `tau`. Zarmeen copies it into `policies/policy.yaml`.
+**Model choice and τ (cross-validated):** `train.py` gets 5-fold out-of-fold probabilities
+on train + val for every candidate, plain and sigmoid-calibrated (each its own MLflow run).
+Best = highest OOF macro-F1. τ = the lowest threshold ≥ `train.min_tau` (0.50) where OOF
+auto-routed precision ≥ `target_precision` + `tau_margin` (0.95 + 0.01). The margin is
+headroom: a τ picked on one small val split met 0.95 there but only reached 0.926 on test.
+The winner is then refit on all of train + val. `train.calibrate: false`, because
+calibration gave the same OOF macro-F1 and coverage with a higher τ. τ is saved in
+`models/router/meta.json` and as the MLflow model-version tag `tau`; Zarmeen copies it into
+`policies/policy.yaml`.
 
 ## In CI
 
