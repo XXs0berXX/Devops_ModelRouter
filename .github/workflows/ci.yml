@@ -169,8 +169,11 @@ jobs:
           cache: pip
       - name: Install
         run: |
-          pip install -r requirements-dev.txt
-          if [ -f ml/requirements.txt ]; then pip install -r ml/requirements.txt; fi
+          # one resolver run: mlflow-skinny needs packaging<25, and pre-commit's virtualenv
+          # must be picked to match (two separate installs leave virtualenv broken)
+          reqs="-r requirements-dev.txt"
+          if [ -f ml/requirements.txt ]; then reqs="$reqs -r ml/requirements.txt"; fi
+          pip install $reqs
       - name: ML + router unit tests
         run: pytest ml/tests
       - name: Evaluate router against thresholds and Production
