@@ -1,0 +1,200 @@
+/* Rahbar Bank chat, light theme. Palette in app/theme.py and .streamlit/config.toml.
+   Selectors use keyed containers (.st-key-...) wherever possible, so they don't
+   depend on Streamlit's internal markup. */
+
+:root {
+  --paper: #F5F4F1;
+  --sidebar: #FFFFFF;
+  --surface: #FFFFFF;
+  --ink: #1E2130;
+  --slate: #3D4A5E;
+  --sand: #BC9A78;
+  --accent: #3D4A5E;  /* slate: text accent (wordmark, chips) */
+  --sand-tint: rgba(188, 154, 120, 0.16);
+  --mist: #5F6F76;
+  --mist-fill: #8A9BA2;
+  --line: rgba(30, 33, 48, 0.12);
+}
+
+/* ---------------------------------------------------------------- page chrome */
+[data-testid="stHeader"] { background: transparent; }
+[data-testid="stDecoration"], footer { display: none; }
+[data-testid="stMainBlockContainer"] { padding-top: 2.5rem; padding-bottom: 6rem; }
+
+/* ---------------------------------------------------------------- sidebar */
+.brand { display: flex; flex-direction: column; gap: 2px; margin: 0 0 6px 2px; }
+.brand .wordmark {
+  font-size: 1.4rem; font-weight: 600; letter-spacing: -0.02em;
+  color: var(--accent); line-height: 1.1;
+}
+.brand .tag { font-size: 0.8rem; color: var(--mist); }
+
+.pill {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 0.75rem; color: var(--ink); background: var(--sand-tint);
+  border: 1px solid rgba(188, 154, 120, 0.55); border-radius: 999px; padding: 2px 10px;
+}
+.pill::before {
+  content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--sand);
+}
+
+/* Account menu pinned to the bottom-left. `width: auto` matters: Streamlit gives
+   containers width:100%, which would ignore `right` and push the box off-centre.
+   If Streamlit's sidebar markup changes, it falls back to the end of the sidebar. */
+[data-testid="stSidebarContent"] { position: relative; }
+[data-testid="stSidebarUserContent"] { padding-bottom: 6rem; }
+.st-key-account {
+  position: absolute; left: 1.25rem; right: 1.25rem; bottom: 1.25rem;
+  width: auto !important;
+  border-top: 1px solid var(--line); padding-top: 0.9rem;
+}
+.st-key-account button { justify-content: center; background: var(--paper); border-color: var(--line); }
+
+/* ---------------------------------------------------------------- messages */
+/* User: slate bubble on the right. The bubble is our own element, so its padding
+   is not squeezed by Streamlit's container spacing. */
+.bubble-user {
+  width: fit-content;
+  max-width: 75%;
+  margin-left: auto;
+  background: var(--slate);
+  color: var(--paper);
+  border-radius: 18px 18px 4px 18px;
+  padding: 10px 16px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+[class*="st-key-msg-user-"] { margin: 6px 0 4px; }
+
+/* Bot: plain text on the left, with a sand "R" monogram. */
+[class*="st-key-msg-bot-"],
+[class*="st-key-msg-error-"],
+.st-key-msg-thinking {
+  position: relative;
+  padding-left: 44px;
+  margin: 6px 0 14px;
+}
+[class*="st-key-msg-bot-"]::before,
+[class*="st-key-msg-error-"]::before,
+.st-key-msg-thinking::before {
+  content: "R";
+  position: absolute; left: 0; top: 0;
+  width: 28px; height: 28px; border-radius: 50%;
+  background: var(--sand); color: var(--surface);
+  font-weight: 600; font-size: 15px; line-height: 27px; text-align: center;
+}
+[class*="st-key-msg-error-"] [data-testid="stMarkdownContainer"] {
+  color: var(--mist);
+  border: 1px solid var(--line); border-radius: 14px; padding: 8px 14px;
+}
+[class*="st-key-msg-bot-"] [data-testid="stExpander"] details {
+  border-color: var(--line); background: var(--surface);
+}
+[class*="st-key-msg-bot-"] [data-testid="stExpander"] summary { font-size: 0.85rem; color: var(--mist); }
+
+/* "Why this route": compact two-column list. */
+.why {
+  display: grid; grid-template-columns: max-content 1fr; gap: 6px 18px;
+  margin: 0; font-size: 0.85rem;
+}
+.why dt { color: var(--mist); }
+.why dd { margin: 0; color: var(--ink); overflow-wrap: anywhere; }
+.why .na { color: var(--mist); opacity: 0.7; }
+.why-src { margin: 10px 0 0; font-size: 0.75rem; color: var(--mist); }
+
+/* ---------------------------------------------------------------- thinking dots */
+.dots { display: inline-flex; gap: 6px; padding: 10px 0 4px; }
+.dots span {
+  width: 7px; height: 7px; border-radius: 50%; background: var(--sand);
+  animation: dot 1.2s infinite ease-in-out;
+}
+.dots span:nth-child(2) { animation-delay: 0.15s; }
+.dots span:nth-child(3) { animation-delay: 0.3s; }
+@keyframes dot {
+  0%, 80%, 100% { opacity: 0.25; transform: scale(0.8); }
+  40% { opacity: 1; transform: scale(1); }
+}
+
+/* ---------------------------------------------------------------- route trail */
+.rt { margin-top: 4px; font-size: 0.78rem; color: var(--mist); }
+.rt-steps { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.rt-step {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 3px 10px; border-radius: 999px;
+  background: var(--surface); border: 1px solid var(--line); color: var(--ink);
+}
+.rt-step.off { opacity: 0.5; border-style: dashed; background: transparent; color: var(--mist); }
+.rt-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--sand); }
+.rt-step.off .rt-dot { background: var(--mist-fill); }
+.rt-line { width: 14px; height: 1px; background: var(--line); }
+.rt-chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 4px 12px; border-radius: 999px; font-weight: 600;
+  color: var(--ink); background: var(--sand-tint);
+  border: 1px solid rgba(188, 154, 120, 0.6);
+}
+.rt-chip svg { width: 14px; height: 14px; }
+.rt-chip .rt-place { font-weight: 400; opacity: 0.85; }
+.rt-chip.rt-llm { color: var(--ink); background: rgba(138, 155, 162, 0.18); border-color: rgba(95, 111, 118, 0.45); }
+.rt-chip.rt-handoff { color: var(--ink); background: var(--surface); border-color: rgba(30, 33, 48, 0.3); }
+
+.rt-conf { display: flex; align-items: center; gap: 10px; margin: 10px 0 18px; max-width: 380px; }
+.rt-label { white-space: nowrap; }
+.rt-bar { position: relative; flex: 1; height: 6px; border-radius: 999px; background: var(--line); }
+.rt-fill {
+  height: 100%; width: var(--w); border-radius: inherit;
+  background: linear-gradient(90deg, rgba(188, 154, 120, 0.55), var(--sand));
+}
+.rt-fill.low { background: var(--mist-fill); }
+.rt-tick { position: absolute; top: -4px; bottom: -4px; width: 2px; border-radius: 1px; background: var(--ink); opacity: 0.6; }
+.rt-tick span {
+  position: absolute; top: 14px; left: 50%; transform: translateX(-50%);
+  font-size: 0.68rem; white-space: nowrap; color: var(--mist);
+}
+.rt-pct { min-width: 3.2ch; text-align: right; color: var(--ink); font-variant-numeric: tabular-nums; }
+
+/* Newest reply only: steps light up in turn, then the bar fills and the chip glows. */
+.rt-anim .rt-step, .rt-anim .rt-line, .rt-anim .rt-chip {
+  opacity: 0;
+  animation: rt-in 0.35s ease-out forwards;
+  animation-delay: calc(var(--i) * 120ms);
+}
+.rt-anim .rt-step.off { animation-name: rt-in-off; }
+.rt-anim .rt-chip {
+  animation: rt-in 0.35s ease-out forwards, rt-glow 1.4s ease-out forwards;
+  animation-delay: calc(var(--i) * 120ms), calc(var(--i) * 120ms + 200ms);
+}
+.rt-anim .rt-fill { width: 0; animation: rt-fill 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) 0.55s forwards; }
+@keyframes rt-in { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+@keyframes rt-in-off { from { opacity: 0; } to { opacity: 0.5; } }
+@keyframes rt-fill { from { width: 0; } to { width: var(--w); } }
+@keyframes rt-glow {
+  0% { box-shadow: 0 0 0 0 rgba(188, 154, 120, 0.6); }
+  100% { box-shadow: 0 0 0 10px rgba(188, 154, 120, 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dots span, .rt-anim .rt-step, .rt-anim .rt-line, .rt-anim .rt-chip, .rt-anim .rt-fill { animation: none; }
+  .rt-anim .rt-step, .rt-anim .rt-line, .rt-anim .rt-chip { opacity: 1; }
+  .rt-anim .rt-step.off { opacity: 0.5; }
+  .rt-anim .rt-fill { width: var(--w); }
+}
+
+/* ---------------------------------------------------------------- empty state */
+.hello { text-align: center; margin: 12vh 0 28px; }
+.hello svg { width: 26px; height: 26px; color: var(--sand); }
+.hello h2 { font-size: 2rem; font-weight: 600; letter-spacing: -0.02em; margin: 10px 0 4px; padding: 0; color: var(--ink); }
+.hello p { color: var(--mist); margin: 0; }
+.st-key-suggestions button {
+  justify-content: flex-start; text-align: left;
+  background: var(--surface); border-color: var(--line); border-radius: 14px;
+  padding: 10px 14px; color: var(--ink);
+}
+.st-key-suggestions button:hover { border-color: var(--sand); color: var(--accent); }
+
+/* ---------------------------------------------------------------- chat input */
+[data-testid="stChatInput"] > div {
+  border-radius: 999px; border-color: var(--line); background: var(--surface);
+  box-shadow: 0 2px 10px rgba(30, 33, 48, 0.06);
+}
+[data-testid="stChatInput"] textarea::placeholder { color: var(--mist); }

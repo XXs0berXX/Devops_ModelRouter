@@ -44,6 +44,8 @@ def test_chat_fills_every_contract_field():
     assert r.decision is not None
     assert r.decision.masked is True  # the cloud route is masked
     assert r.decision.backend == "llm"
+    assert r.decision.latency_ms is not None
+    assert r.decision.latency_ms < 1000  # measured: in-memory routing takes ~0 ms
     row = gw.audit()[0]
     assert row.message_id == r.message_id
     assert "35202" not in (row.message_text or "")  # audit stores masked text only

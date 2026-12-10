@@ -1,15 +1,18 @@
-"""Streamlit glue shared by all pages: one cached client per process, persona names."""
+"""Streamlit glue shared by all pages: cached clients, persona names, the threshold."""
 
 from __future__ import annotations
+
+from datetime import UTC, datetime, timedelta, timezone
 
 import streamlit as st
 
 from .config import get_settings
 from .corebank import CorebankClient, CorebankError
-from .gateway import GatewayClient, get_gateway
+from .gateway import GatewayClient, GatewayError, get_gateway
 
 # Demo customers seeded by corebank. Corebank has no "list customers" endpoint.
 PERSONAS: tuple[str, ...] = ("C0001", "C0002", "C0003")
+PKT = timezone(timedelta(hours=5), "PKT")  # Pakistan has no daylight saving
 
 
 @st.cache_resource
@@ -24,20 +27,39 @@ def corebank() -> CorebankClient:
     return CorebankClient(s.corebank_url, s.corebank_api_key, timeout=10)
 
 
+def is_mock() -> bool:
+    return get_settings().gateway_mode == "mock"
+
+
 @st.cache_data(ttl=600, show_spinner=False)
 def _customer_name(customer_id: str) -> str:
     # Raises on failure; Streamlit doesn't cache exceptions, so the next run retries.
     return corebank().customer(customer_id).full_name
 
 
-def persona_label(customer_id: str) -> str:
+def persona_name(customer_id: str) -> str | None:
     try:
-        return f"{_customer_name(customer_id)} ({customer_id})"
+        return _customer_name(customer_id)
     except CorebankError:
-        return customer_id
+        return None
 
 
-def mode_badge() -> None:
-    """Make it obvious in the sidebar when the data is fake."""
-    if get_settings().gateway_mode == "mock":
-        st.sidebar.warning("Mock gateway: laptop demo data only.", icon=":material/science:")
+def persona_label(customer_id: str) -> str:
+    name = persona_name(customer_id)
+    return f"{name} ({customer_id})" if name else customer_id
+
+
+@st.cache_data(ttl=300, show_spinner=False)
+def effective_threshold() -> float | None:
+    """The routing threshold (contract §7.5), or None while /v1/policy doesn't exist."""
+    try:
+        return gateway().policy().effective_threshold
+    except GatewayError:
+        return None
+
+
+def greeting(name: str | None, now: datetime | None = None) -> str:
+    hour = (now or datetime.now(UTC)).astimezone(PKT).hour
+    part = "morning" if 5 <= hour < 12 else "afternoon" if 12 <= hour < 17 else "evening"
+    first = name.split()[0] if name else None
+    return f"Good {part}, {first}" if first else f"Good {part}"

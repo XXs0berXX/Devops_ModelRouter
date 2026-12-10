@@ -25,6 +25,14 @@ GATEWAY_MODE=mock COREBANK_URL=http://localhost:8100 COREBANK_API_KEY=dev-coreba
 With `GATEWAY_MODE=http`, anything the gateway doesn't offer yet shows a
 "Waiting for the gateway to add ..." notice instead of failing.
 
+## Look
+
+Light theme: warm paper background (`#F5F4F1`) with navy text, sand fills, slate
+user bubbles and mist secondary text. The palette is in `.streamlit/config.toml` for Streamlit's widgets and
+in `app/theme.py` + `app/styles.css` for the chat. The Inter font is bundled in
+`static/fonts/` (SIL Open Font License) and served at `/app/static/`, so the browser never
+loads fonts from a third party. No emojis: icons are Material icons or inline SVG.
+
 ## Tests
 
 ```bash

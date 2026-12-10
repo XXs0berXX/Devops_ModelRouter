@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import re
 import threading
+import time
 import uuid
 from datetime import UTC, datetime
 
@@ -34,12 +35,13 @@ RULES: list[tuple[str, str, str]] = [
     ("slm", r"\b(balance|block|card|transfer|statement|account)\b", "account_action"),
 ]
 
-BACKENDS = {
-    "slm": ("slm", "qwen2.5:3b", 420),
-    "rag": ("rag", "qwen2.5:3b", 950),
-    "llm": ("llm", "llama-3.3-70b (mock)", 1700),
-    "vision": ("vision", "qwen2.5vl:3b", 2300),
-    "handoff": (None, None, 5),
+# (backend, model) the real gateway would use for each route. Handoff calls no model.
+BACKENDS: dict[str, tuple[str | None, str | None]] = {
+    "slm": ("slm", "qwen2.5:3b"),
+    "rag": ("rag", "qwen2.5:3b"),
+    "llm": ("llm", "llama-3.3-70b (mock)"),
+    "vision": ("vision", "qwen2.5vl:3b"),
+    "handoff": (None, None),
 }
 
 REPLIES = {
@@ -98,8 +100,10 @@ class MockGateway:
         image: bytes | None = None,
     ) -> ChatResponse:
         check_image(image)
+        started = time.perf_counter()
         route, confidence, reason = route_message(message, image is not None)
-        backend, model, latency_ms = BACKENDS[route]
+        backend, model = BACKENDS[route]
+        latency_ms = round((time.perf_counter() - started) * 1000)  # measured, not made up
         decision = Decision(
             reason=reason,
             masked=route == "llm",  # only the cloud route needs masking
