@@ -38,7 +38,7 @@ train:
   calibrate: false         # deploy the sigmoid-calibrated variant (both are always logged)
   n_jobs: 4                # parallel CV fits (embed_lr always uses 1)
   lr:                      # LogisticRegression for the tfidf_* candidates (tune_lr.py)
-    C: 10.0                # tune_lr.py: best 5-fold CV macro-F1 of C {1,2,5,10} x {balanced, none}
+    C: 20.0                # tune_lr.py: best 5-fold CV macro-F1, C {1,2,5,10,20,50} x {balanced, none}
     class_weight: balanced   # or none
   # embed_lr: an English model, small batches and no calibrated variant, so it fits in
   # laptop memory. For the later Roman Urdu work, use

@@ -130,16 +130,22 @@ rows pulled card blocks towards handoff. Card blocks stay `slm` via Banking77 an
 
 | C | class_weight | CV macro-F1 | τ | CV coverage |
 |---|---|---|---|---|
-| **10** | **balanced** | **0.9070** | 0.71 | 85.6% |
+| **20** | **balanced** | **0.9080** | 0.76 | 85.3% |
+| 50 | balanced | 0.9078 | 0.81 | 85.4% |
+| 10 | balanced | 0.9070 | 0.71 | 85.6% |
 | 5 | balanced | 0.9024 | 0.66 | 85.2% |
 | 2 | balanced | 0.9002 | 0.62 | 82.4% |
+| 50 | none | 0.9009 | 0.83 | 85.0% |
+| 20 | none | 0.9006 | 0.79 | 84.1% |
 | 10 | none | 0.8997 | 0.74 | 84.6% |
 | 5 | none | 0.8965 | 0.70 | 84.0% |
 | 1 | balanced | 0.8944 | 0.59 | 79.5% |
 | 2 | none | 0.8869 | 0.65 | 82.6% |
 | 1 | none | 0.8741 | 0.62 | 79.5% |
 
-`params.yaml: train.lr` is now C = 10, balanced.
+C = 10 was the top of the first grid, so C = 20 and 50 were tried as well (`tune_lr.py --C
+20 50`); C = 20 is best by 0.001, within noise but chosen by the rule. `params.yaml:
+train.lr` is now C = 20, balanced. τ rises with C (sharper probabilities).
 
 **Model choice and τ (cross-validated):** `train.py` gets 5-fold out-of-fold probabilities
 on train + val for every candidate, plain and sigmoid-calibrated (each its own MLflow run).
@@ -153,35 +159,36 @@ calibration gave the same OOF macro-F1 and coverage with a higher τ. τ is save
 
 ## Final model and thresholds
 
-`tfidf_wordchar_lr`, C = 10, balanced, on the route-neutral data (`reports/metrics.json`,
-copy in `reports/metrics_v3.json`): 5-fold CV macro-F1 **0.907**, test macro-F1
-**0.926** (766 rows), auto-route precision 0.964 at **τ = 0.71**, coverage 86.9%;
-team set 0.781 (reported, not used to choose). Gate passes.
+`tfidf_wordchar_lr`, C = 20, balanced, on the route-neutral data (`reports/metrics.json`,
+copy in `reports/metrics_v3.json`): 5-fold CV macro-F1 **0.908**, test macro-F1
+**0.928** (766 rows), auto-route precision 0.967 at **τ = 0.76**, coverage 86.3%;
+team set 0.791 (reported, not used to choose). Gate passes.
 
 Measured on the final model, scored on original text:
 
 | split | threshold | coverage | auto-route precision | wrongly auto-routed |
 |---|---|---|---|---|
-| test (766) | model τ 0.71 | 86.9% | **0.964** | 24 |
-| test (766) | policy 0.70 | 87.7% | 0.963 | 25 |
-| team (100) | model τ 0.71 | 74.0% | **0.905** | 7 |
-| team (100) | policy 0.70 | 76.0% | 0.908 | 7 |
+| test (766) | model τ 0.76 | 86.3% | **0.967** | 22 |
+| test (766) | policy 0.70 | 90.9% | 0.960 | 28 |
+| team (100) | model τ 0.76 | 73.0% | **0.904** | 7 |
+| team (100) | policy 0.70 | 81.0% | 0.889 | 9 |
 
-The 95% auto-route precision target **holds in-distribution** (test split: 0.964) but
-**not on the varied team set** (0.905 at τ, 0.908 at 0.70: 7 of 74–76 auto-routed
+The 95% auto-route precision target **holds in-distribution** (test split: 0.967 at τ,
+0.960 at 0.70) but **not on the varied team set** (0.904 at τ: 7 of 73 auto-routed
 messages wrong). τ was chosen on public-dataset phrasing; real customer messages are more
 varied, so live precision will likely sit below 0.95 until feedback retrains cover it.
 On 100 messages the team numbers are rough (±~0.06).
 
 **Recommendation:** keep Zarmeen's policy threshold of **0.70** for launch. The
-effective threshold is `max(0.70, τ)` (`docs/contracts.md` §7.5), so today τ = 0.71
-applies; the two differ by one point and give the same precision. Let `detect.py` watch
-live accuracy on agent-reviewed messages (retrain below 0.85) rather than raising the
-threshold on the team set's evidence, which would cut coverage for every customer.
+effective threshold is `max(0.70, τ)` (`docs/contracts.md` §7.5), so today τ = 0.76
+applies. The model τ already sits above the policy: it buys 0.967 vs 0.960 precision on
+test for 4.6 points less coverage. The policy value itself should stay at 0.70, not be
+raised on the team set's evidence (which would cut coverage for every customer); let
+`detect.py` watch live accuracy on agent-reviewed messages (retrain below 0.85) instead.
 
 **Known gap: "please block my debit card"** (`behaviour.KNOWN_GAPS`, xfail). The final
-model gives it handoff 0.47 / slm 0.42, below τ, so the gateway asks the customer to
-clarify; *"please block my card"* is slm 0.96 and *"I lost my card, please freeze it"*
+model gives it handoff 0.57 / slm 0.36, below τ, so the gateway asks the customer to
+clarify; *"please block my card"* is slm 0.97 and *"I lost my card, please freeze it"*
 slm 0.99. Diagnosis: "debit card" occurs in 33 of 4,224 train + val rows: 30 rag (product
 questions), 2 handoff (fraud reports), 1 slm. So the phrase pulls away from slm even
 though "block … card" is slm in 12 of 14 rows. Removing the handoff-only noise and the
@@ -302,14 +309,14 @@ labels never grade a model. Both were real bugs found by the demo below.
 
 | layer | what it did |
 |---|---|
-| 1. screening (`retrain.screen_confidence` 0.9) | held **74 of 112** for review; 38 reached training |
-| 2. metric gate | test macro-F1 0.9199 vs 0.9263 (**−0.006**, inside the 0.01 tolerance), auto-route precision 0.965: **passed** |
-| 3. behaviour check | (a) 0 of 187 confident cases lost; (b) **8 of 33** cases production gets right or clarifies would now be auto-routed wrongly (*"please block my debit card"* and 7 variants → rag): **rejected** |
+| 1. screening (`retrain.screen_confidence` 0.9) | held **81 of 112** for review; 31 reached training |
+| 2. metric gate | test macro-F1 0.9202 vs 0.9285 (**−0.008**, inside the 0.01 tolerance), auto-route precision 0.963: **passed** |
+| 3. behaviour check | (a) 0 of 187 confident cases lost; (b) **7 of 32** cases production gets right or clarifies would now be auto-routed wrongly (*"please block my debit card"* and 6 variants → rag): **rejected** |
 | 4. shadow comparison (`promote.py`) | not reached; would compare on labelled live traffic before `@production` moves |
 
 The metric gate alone cannot tell this batch from a good one (CI ±0.012); screening and
 the behaviour check do the work. The good batch (`feedback_good.csv`) passes all layers:
-1 of 38 held, 0.9268 vs 0.9263, no behaviour regressions, and wins the shadow comparison
+1 of 38 held, 0.9294 vs 0.9285, no behaviour regressions, and wins the shadow comparison
 0.909 vs 0.873.
 
 **Demo:** `demo/README.md` runs the whole loop against a real MLflow server: detect →
@@ -330,8 +337,8 @@ from router import RouterModel, predict  # ROUTER_STUB=1 -> keyword stub, same c
 
 p = predict("Please block my card")  # RouterPrediction
 p.to_dict()
-# {"route": "slm", "confidence": 0.9605,
-#  "scores": {"slm": 0.9605, "rag": 0.0031, "llm": 0.0017, "vision": 0.0, "handoff": 0.0346},
+# {"route": "slm", "confidence": 0.967,
+#  "scores": {"slm": 0.967, "rag": 0.0016, "llm": 0.0008, "vision": 0.0, "handoff": 0.0306},
 #  "model_version": "modelroute-router:v1"}
 ```
 
@@ -340,7 +347,7 @@ p.to_dict()
 - Deprecated aliases, kept for now: `Router` = `RouterModel`, `RouteScores` =
   `RouterPrediction`, `prediction.probs` = `prediction.scores`.
 - Threshold: `max(policy confidence_threshold, router.tau)`, proposed in
-  `docs/contracts.md` §7.5. Today τ = 0.71 and the policy says 0.70, so 0.71 applies
+  `docs/contracts.md` §7.5. Today τ = 0.76 and the policy says 0.70, so 0.76 applies
   (see "Final model and thresholds").
 - Model: `ROUTER_MODEL_URI=models:/modelroute-router@production` (MLflow, reachable on the
   internal network), or a local folder. `router.reload()` swaps it after a promotion.

@@ -276,7 +276,7 @@ stages:
           calibrate: false
           n_jobs: 4
           lr:
-            C: 10.0
+            C: 20.0
             class_weight: balanced
           embed:
             model_name: sentence-transformers/all-MiniLM-L6-v2
@@ -286,17 +286,17 @@ stages:
     outs:
     - path: models/router
       hash: md5
-      md5: 05179fd8d0942ababe69b02770e6e063.dir
-      size: 892686
+      md5: 312d2d9d1390426ec151bce0f7d5bfa2.dir
+      size: 892687
       nfiles: 2
     - path: reports/confusion_test.png
       hash: md5
-      md5: b6b6ff63904e58d229b9e6b52c64b206
-      size: 20270
+      md5: 0d95c9876277a04908def9548df7fe6a
+      size: 20151
     - path: reports/train_metrics.json
       hash: md5
-      md5: d77a04223d5c8150bbc530b4cb7e5b78
-      size: 1988
+      md5: 6dde04068245b37ceaa968fd747332f5
+      size: 2003
   evaluate:
     cmd: python evaluate.py --output reports/metrics.json
     deps:
@@ -315,11 +315,11 @@ stages:
       size: 1544
     - path: models/router
       hash: md5
-      md5: 05179fd8d0942ababe69b02770e6e063.dir
-      size: 892686
+      md5: 312d2d9d1390426ec151bce0f7d5bfa2.dir
+      size: 892687
       nfiles: 2
     outs:
     - path: reports/metrics.json
       hash: md5
-      md5: faae991dde675b24a8c1afd82b61ad57
-      size: 404
+      md5: 3c288cfeadc1a0944c0ab758c6d3e76f
+      size: 405

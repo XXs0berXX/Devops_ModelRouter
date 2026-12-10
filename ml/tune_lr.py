@@ -1,6 +1,8 @@
 """Tune the LogisticRegression of the deployed TF-IDF candidate by 5-fold CV.
 
-Grid: C in {1, 2, 5, 10} x class_weight in {balanced, None}. Same CV as train.py
+Grid: C in {1, 2, 5, 10} x class_weight in {balanced, None} (--C / --class-weight to
+extend it; the first run's best, C = 10, was the grid edge, so C 20 and 50 were tried too).
+Same CV as train.py
 (train+val, fits on augmented text, scores held-out folds on the original text), each
 setting logged as an MLflow run. Picks the best CV macro-F1; never looks at test or team.
 Write the winner into params.yaml (train.lr) to use it.
@@ -21,12 +23,16 @@ from common import PROCESSED, REPORTS, ensure_dirs, load_params, set_seed, write
 from sklearn.pipeline import Pipeline
 
 GRID_C = (1.0, 2.0, 5.0, 10.0)
-GRID_CW = ("balanced", None)
 
 
 def main(argv=None) -> dict:
     ap = argparse.ArgumentParser()
     ap.add_argument("--candidate", default=None, help="default: first deployable candidate")
+    ap.add_argument("--C", nargs="+", type=float, default=list(GRID_C), dest="grid_c")
+    ap.add_argument(
+        "--class-weight", nargs="+", default=["balanced", "none"], choices=["balanced", "none"]
+    )
+    ap.add_argument("--output", default="lr_tuning.json", help="file name in reports/")
     args = ap.parse_args(argv)
     ensure_dirs()
     params = load_params()
@@ -42,7 +48,8 @@ def main(argv=None) -> dict:
     features = train.build(name, seed)[0].steps[0]
     tracking.set_experiment(params["mlflow"]["experiment"] + "-lr-tuning")
     rows = []
-    for c, cw in itertools.product(GRID_C, GRID_CW):
+    grid_cw = [None if w == "none" else w for w in args.class_weight]
+    for c, cw in itertools.product(args.grid_c, grid_cw):
         model = Pipeline([features, ("clf", train._lr(seed, C=c, class_weight=cw))])
         with tracking.start_run(run_name=f"{name} C={c} class_weight={cw}"):
             tracking.log_params({"candidate": name, "C": c, "class_weight": str(cw)})
@@ -68,7 +75,7 @@ def main(argv=None) -> dict:
     best = table.iloc[0].to_dict()
     print(table.to_string(index=False))
     print(f"best by CV macro-F1: C={best['C']} class_weight={best['class_weight']}")
-    write_json(REPORTS / "lr_tuning.json", {"candidate": name, "grid": rows, "best": best})
+    write_json(REPORTS / args.output, {"candidate": name, "grid": rows, "best": best})
     return best
 
 

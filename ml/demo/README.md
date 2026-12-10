@@ -39,20 +39,20 @@ About 5 minutes on a laptop (four retrains).
 
 | # | Command | Result |
 |---|---|---|
-| 1 | `retrain.py` (no feedback) | gate passes, **v1** = `@challenger` + `@production` (test macro-F1 0.926, τ 0.71) |
+| 1 | `retrain.py` (no feedback) | gate passes, **v1** = `@challenger` + `@production` (test macro-F1 0.928, τ 0.76) |
 | 2 | `detect.py --feedback-csv demo/feedback_good.csv` | `RETRAIN: online accuracy 0.730 < 0.85 over 37 reviewed`, **exit 10** |
-| 3 | `retrain.py --feedback-csv demo/feedback_good.csv` | 31 new labels, 1 held for review (it disagrees with a confident v1); macro-F1 0.9268 vs 0.9263, no behaviour regressions → **v2** = `@challenger` (τ 0.75) |
+| 3 | `retrain.py --feedback-csv demo/feedback_good.csv` | 31 new labels, 1 held for review (it disagrees with a confident v1); macro-F1 0.9294 vs 0.9285, no behaviour regressions → **v2** = `@challenger` (τ 0.79) |
 | 4 | `promote.py --shadow-csv demo/shadow.csv` | `challenger 0.909 vs production 0.873` → **PROMOTED v2**, v1 = `@previous` |
 | 5 | `promote.py --rollback` | v1 back to `@production`; v2 loses `@challenger` and is tagged `rolled_back`; a second `promote` has nothing to compare |
-| 6 | `retrain.py --feedback-csv demo/feedback_bad.csv` | **74 of 112** wrong labels held (`review_<time>.csv`). The model trained on the other 38 has macro-F1 0.9199 against 0.9263 (−0.006, inside the 0.01 tolerance) and auto-route precision 0.965, so the metric gate passes. The behaviour check fails it on rule (b): **8 of 33** cases v1 gets right or would clarify would now be auto-routed wrongly (*"please block my debit card"* and 7 variants → `rag` above the challenger's τ). Rule (a) finds 0 of 187. **Gate fails, exit 1, nothing registered**; the 38 labels move to `rejected_<time>.csv` |
+| 6 | `retrain.py --feedback-csv demo/feedback_bad.csv` | **81 of 112** wrong labels held (`review_<time>.csv`). The model trained on the other 31 has macro-F1 0.9202 against 0.9285 (−0.008, inside the 0.01 tolerance) and auto-route precision 0.963, so the metric gate passes. The behaviour check fails it on rule (b): **7 of 32** cases v1 gets right or would clarify would now be auto-routed wrongly (*"please block my debit card"* and 6 variants → `rag` above the challenger's τ). Rule (a) finds 0 of 187. **Gate fails, exit 1, nothing registered**; the 31 labels move to `rejected_<time>.csv` |
 
 Final registry: v1 `@production`, v2 without aliases. Two runs from a clean server gave
 identical output (registry, tags, metrics, held and regressed cases); only timestamps and
 ms/message differ.
 
-Step 6 shows the layers (see "Defence in layers" in `../README.md`). Screening holds 74
+Step 6 shows the layers (see "Defence in layers" in `../README.md`). Screening holds 81
 of the 112 wrong labels; on test macro-F1 the model trained on the rest is within noise
-(−0.006); the behaviour check is what stops it. If a batch ever got past the gate, the
+(−0.008); the behaviour check is what stops it. If a batch ever got past the gate, the
 shadow comparison (step 4) is the next layer before `@production` changes.
 
 ## Bugs this demo found (fixed)
