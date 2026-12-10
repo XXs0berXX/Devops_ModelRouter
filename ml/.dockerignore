@@ -1,0 +1,10 @@
+data/raw
+data/interim
+data/processed
+data/labelled.csv
+models
+reports
+mlruns
+tests
+.dvc
+**/__pycache__

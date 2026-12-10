@@ -1,0 +1,7 @@
+# Local experiments only (not in the trainer image or CI):
+#   pip install -r ml/requirements.txt -r ml/requirements-extra.txt
+dvc>=3.50
+mlflow==2.19.0                # full package: `mlflow ui` for local runs
+lightgbm>=4.3                 # tfidf_lgbm candidate
+sentence-transformers>=3.0    # embed_lr candidate (install CPU torch first to save ~2 GB)
+pytest>=8

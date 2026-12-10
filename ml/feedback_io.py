@@ -1,0 +1,63 @@
+"""Reading feedback and shadow logs from Postgres (or a CSV export), and
+masking PII before any customer text is stored in the training data.
+
+The table and column names are a proposal for docs/contracts.md. If Zarmeen's
+tables differ, change the two queries below and nothing else.
+"""
+
+from __future__ import annotations
+
+import os
+import re
+
+import pandas as pd
+
+# -> text, predicted_route, corrected_route (agent correction or null), thumbs ('up'/'down'/null)
+FEEDBACK_SQL = """
+SELECT a.message_text AS text, a.route AS predicted_route,
+       f.corrected_route, f.thumbs, f.created_at
+FROM audit_log a JOIN feedback f ON f.request_id = a.request_id
+WHERE f.created_at > :since
+"""
+
+# -> text, production_route, challenger_route, label (agent correction or thumbs-up route)
+SHADOW_SQL = """
+SELECT a.message_text AS text, a.route AS production_route, s.challenger_route,
+       COALESCE(f.corrected_route, CASE WHEN f.thumbs = 'up' THEN a.route END) AS label
+FROM shadow_predictions s
+JOIN audit_log a ON a.request_id = s.request_id
+LEFT JOIN feedback f ON f.request_id = s.request_id
+WHERE s.challenger_version = :version
+"""
+
+
+def read(sql: str, params: dict, csv_path: str | None) -> pd.DataFrame:
+    if csv_path:
+        return pd.read_csv(csv_path)
+    url = os.getenv("DATABASE_URL")
+    if not url:
+        raise RuntimeError("set DATABASE_URL or pass a CSV export")
+    from sqlalchemy import create_engine, text
+
+    if url.startswith("postgresql://"):  # use psycopg 3, not the psycopg2 default
+        url = "postgresql+psycopg://" + url[len("postgresql://") :]
+    with create_engine(url).connect() as conn:
+        return pd.read_sql(text(sql), conn, params=params)
+
+
+# Training data must not hold raw customer PII (it is versioned and kept on disk).
+# Same token style as the gateway's Presidio masking. Order matters: longest first.
+_PII = [
+    ("IBAN", re.compile(r"\bPK\d{2}\s?[A-Z]{4}(?:\s?\d){16}\b", re.IGNORECASE)),
+    ("CARD", re.compile(r"\b(?:\d[ -]?){15,16}\b")),
+    ("CNIC", re.compile(r"\b\d{5}[- ]?\d{7}[- ]?\d\b")),
+    ("PHONE", re.compile(r"(?:\+92|0092|\b0)[ -]?3\d{2}[ -]?\d{7}\b")),
+    ("EMAIL", re.compile(r"\b[\w.+-]+@[\w-]+\.[\w.]+\b")),
+    ("ACCOUNT", re.compile(r"\b\d{10,14}\b")),
+]
+
+
+def mask_pii(text: str) -> str:
+    for label, rx in _PII:
+        text = rx.sub(f"<{label}>", text)
+    return text

@@ -1,0 +1,13 @@
+# Trainer image + CI quality gate. Kept lean for the 8 GB VM.
+# scikit-learn is pinned to the same version as router/requirements.txt: the gateway
+# unpickles what the trainer pickles.
+scikit-learn==1.6.1
+pandas>=2.2
+numpy>=2.0
+joblib>=1.4
+pyyaml>=6.0
+requests>=2.32
+matplotlib>=3.8
+mlflow-skinny==2.19.0   # same version as the MLflow server
+sqlalchemy>=2.0
+psycopg[binary]>=3.2

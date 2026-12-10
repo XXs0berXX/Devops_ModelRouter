@@ -1,0 +1,92 @@
+# ml/ — data pipeline and router model (Rejaa)
+
+The router reads a customer message (English) and scores four text routes:
+`slm`, `rag`, `llm`, `handoff`. Photos never reach it: the gateway sends any image to the
+vision backend by input type. The router only returns probabilities; the gateway applies
+τ from `policies/policy.yaml`.
+
+## Quick start (laptop)
+
+```bash
+pip install -r ml/requirements.txt -r ml/requirements-extra.txt
+cd ml
+python collect_banking77.py && python collect_cfpb.py && python gen_rag_questions.py \
+  && python gen_handoff.py && python label.py && python validate.py && python split.py
+python train.py                 # deployable candidates; runs go to ./mlruns
+python train.py --only embed_lr tfidf_lgbm   # experiments for the comparison
+python evaluate.py              # -> reports/metrics.json
+mlflow ui                       # http://127.0.0.1:5000
+pytest tests
+```
+
+With DVC: `dvc init --subdir` once, then `dvc repro` runs all of the above.
+
+| Stage | Script | Output |
+|---|---|---|
+| collect_banking77 | `collect_banking77.py`, intent → route in `route_map.py`, 40 per intent | `data/interim/banking77.csv` |
+| collect_cfpb | `collect_cfpb.py`, first 1–3 sentences, ≤400 chars | `data/interim/cfpb.csv` |
+| gen_rag_questions | `gen_rag_questions.py` + `data/seeds/rag_topics.yaml` | `data/interim/rag_questions.csv` |
+| gen_handoff | `gen_handoff.py` + `data/seeds/handoff_seeds.yaml` | `data/interim/handoff.csv` |
+| label | `label.py` (+ `data/feedback/corrections.csv`) | `data/labelled.csv` |
+| validate | `validate.py`, fails on bad data | `reports/data_validation.json` |
+| split | `split.py`, stratified 70/15/15 + team test set | `data/processed/*.csv` |
+| train | `train.py`, every candidate is an MLflow run, τ chosen on val | `models/router/`, `reports/train_metrics.json` |
+| evaluate | `evaluate.py --output …` | `reports/metrics.json` |
+
+**Team test set:** everyone adds 20 messages to `data/team/test_messages.csv`
+(`text,route,author`). Never trained on. Delete the 4 example rows once real ones are in.
+
+**CFPB:** to stop depending on the API, download a CSV once from the CFPB complaint
+database (with narratives; products: checking/savings, credit/prepaid card, money
+transfer) to `data/raw/cfpb_complaints.csv`.
+
+**τ:** the lowest threshold ≥ `train.min_tau` (0.50) where messages with confidence ≥ τ
+are routed correctly ≥ 95% of the time on val. Saved in `models/router/meta.json` and as
+the MLflow model-version tag `tau`. Zarmeen copies it into `policies/policy.yaml`.
+
+## In CI
+
+`scripts/quality_gate.py` runs `python ml/evaluate.py --output …` and applies
+`ml/quality_gate.yaml`. CI has no model, so `evaluate.py` builds the data and trains the
+default candidate (about a minute), which gates every PR on the training code itself.
+The quality-gate job also runs `pytest ml/tests`.
+
+## On the VM (improvement loop)
+
+The `ml` image (`ml/Dockerfile`) is the `trainer` service. The VM's internal network has
+no internet, so the public base data is downloaded when CI builds the image. Labels,
+splits, models and feedback corrections live on the `ml-data` volume (`ML_STATE_DIR=/data`).
+
+- `retrain.sh retrain` → `retrain.py`: feedback from Postgres → PII-masked labels →
+  retrain → quality gate vs `@production` → registered as `@challenger`.
+  The first model ever also becomes `@production`, so the gateway has one to load.
+  Run it once after the first deploy.
+- `retrain.sh promote` → `promote.py`: compares `@challenger` and `@production` on labelled
+  shadow traffic and moves `@production` if the challenger wins (`--rollback` undoes it).
+
+The SQL in `feedback_io.py` assumes `audit_log`, `feedback` and `shadow_predictions`
+tables; change it there if the gateway's schema differs.
+
+## For the gateway (Zarmeen)
+
+```python
+from router import predict  # ROUTER_STUB=1 -> keyword stub, same signature
+
+s = predict("Please block my debit card")
+s.route, s.confidence, s.probs, s.model_version
+```
+
+- Model: `ROUTER_MODEL_URI=models:/modelroute-router@production` (MLflow, reachable on the
+  internal network), or a local folder. `router.reload()` swaps it after a promotion.
+- Shadow: `Router.load("models:/modelroute-router@challenger")`, log its route in
+  `shadow_predictions` with `challenger_version` = its `model_version`.
+- Install `router/requirements.txt` in the gateway image. The gateway's Docker build
+  context is `gateway/` today, so it cannot see `router/`; build from the repo root or
+  copy the package in.
+
+## PII red-team set
+
+`python ml/gen_pii_redteam.py` writes `tests/redteam/data/redteam.jsonl`: 200 complaint
+messages, 626 fake PII values (names, CNIC, phone, card, IBAN, account, email) in mixed
+formats and some Roman Urdu. `tests/redteam/test_redteam.py` sends them through the gateway
+and checks the captured cloud payloads.

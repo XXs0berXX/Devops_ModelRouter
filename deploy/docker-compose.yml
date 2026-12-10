@@ -215,12 +215,12 @@ services:
       resources: { limits: { memory: 1g } }
 
   # Router training job for the improvement loop (`deploy/scripts/retrain.sh`).
-  # Rejaa: ml/Dockerfile builds it; CI publishes it as <prefix>/trainer:<sha>.
+  # Rejaa: ml/Dockerfile builds it; CI publishes it as <prefix>/ml:<sha>.
   trainer:
     <<: *app
     restart: "no"
     profiles: [ml]
-    image: ${IMAGE_PREFIX:-modelroute}/trainer:${TAG:-dev}
+    image: ${IMAGE_PREFIX:-modelroute}/ml:${TAG:-dev}
     build: ../ml
     environment:
       MLFLOW_TRACKING_URI: http://mlflow:5000

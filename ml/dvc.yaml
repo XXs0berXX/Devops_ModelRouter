@@ -1,0 +1,65 @@
+# Run from ml/:  dvc repro      (collect -> label -> validate -> split -> train -> evaluate)
+stages:
+  collect_banking77:
+    cmd: python collect_banking77.py
+    deps: [collect_banking77.py, route_map.py]
+    params: [seed, data.banking77_url_train, data.banking77_url_test, data.banking77_per_intent]
+    outs: [data/interim/banking77.csv]
+
+  collect_cfpb:
+    cmd: python collect_cfpb.py
+    deps: [collect_cfpb.py]
+    params: [seed, data.cfpb_n, data.max_chars]
+    outs: [data/interim/cfpb.csv]
+
+  gen_rag_questions:
+    cmd: python gen_rag_questions.py
+    deps: [gen_rag_questions.py, data/seeds/rag_topics.yaml]
+    params: [seed, data.rag_n]
+    outs: [data/interim/rag_questions.csv]
+
+  gen_handoff:
+    cmd: python gen_handoff.py
+    deps: [gen_handoff.py, data/seeds/handoff_seeds.yaml]
+    params: [seed, data.handoff_n]
+    outs: [data/interim/handoff.csv]
+
+  label:
+    cmd: python label.py
+    deps:
+      - label.py
+      - data/interim/banking77.csv
+      - data/interim/cfpb.csv
+      - data/interim/rag_questions.csv
+      - data/interim/handoff.csv
+      - data/feedback/corrections.csv
+    outs: [data/labelled.csv]
+
+  validate:
+    cmd: python validate.py
+    deps: [validate.py, data/labelled.csv, data/team/test_messages.csv]
+    params: [data.min_chars, data.max_chars]
+    metrics:
+      - reports/data_validation.json: {cache: false}
+
+  split:
+    cmd: python split.py
+    deps: [split.py, data/labelled.csv, data/team/test_messages.csv, reports/data_validation.json]
+    params: [seed, split]
+    outs: [data/processed]
+
+  train:
+    cmd: python train.py
+    deps: [train.py, metrics.py, tracking.py, data/processed]
+    params: [seed, train, mlflow]
+    outs: [models/router]
+    metrics:
+      - reports/train_metrics.json: {cache: false}
+    plots:
+      - reports/confusion_test.png: {cache: false}
+
+  evaluate:
+    cmd: python evaluate.py --output reports/metrics.json
+    deps: [evaluate.py, model_io.py, models/router, data/processed]
+    metrics:
+      - reports/metrics.json: {cache: false}
