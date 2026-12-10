@@ -243,8 +243,8 @@ stages:
       size: 6261
     - path: train.py
       hash: md5
-      md5: e094c920032327dd648e2587b506f957
-      size: 13450
+      md5: fd8e738ac90ee3102663b173c97ac722
+      size: 14091
     params:
       params.yaml:
         mlflow:
@@ -264,11 +264,16 @@ stages:
           cv_folds: 5
           calibrate: false
           n_jobs: 4
+          embed:
+            model_name: sentence-transformers/all-MiniLM-L6-v2
+            batch_size: 16
+          uncalibrated_only:
+          - embed_lr
     outs:
     - path: models/router
       hash: md5
-      md5: 7ee276697a90cc6ad729c3456d69a7b1.dir
-      size: 955118
+      md5: b01f6f599cc2b3201baeb793a5562a95.dir
+      size: 955117
       nfiles: 2
     - path: reports/confusion_test.png
       hash: md5
@@ -276,8 +281,8 @@ stages:
       size: 20254
     - path: reports/train_metrics.json
       hash: md5
-      md5: eac4bea056da24d05ebc2942f0b5649e
-      size: 2020
+      md5: bce9d1d05d30fdc9f7ad0a8e68783d6c
+      size: 2019
   evaluate:
     cmd: python evaluate.py --output reports/metrics.json
     deps:
@@ -296,11 +301,11 @@ stages:
       size: 1592
     - path: models/router
       hash: md5
-      md5: 7ee276697a90cc6ad729c3456d69a7b1.dir
-      size: 955118
+      md5: b01f6f599cc2b3201baeb793a5562a95.dir
+      size: 955117
       nfiles: 2
     outs:
     - path: reports/metrics.json
       hash: md5
-      md5: 4d975a49d268c2f162b842ea845ab4dd
+      md5: ed06688de198624ac68b679cb11cec6b
       size: 406

@@ -27,7 +27,7 @@ Registering in the MLflow registry is retrain.py's job (after the quality gate);
 `--register challenger` does it by hand.
 
   python train.py                         # deployable candidates
-  python train.py --only embed_lr tfidf_lgbm   # experiments, for the MLflow comparison
+  python train.py --only embed_lr --out /tmp/embed   # one experiment per run (README)
 """
 
 from __future__ import annotations
@@ -35,6 +35,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import importlib.util
+import os
 import sys
 import time
 from pathlib import Path
@@ -90,7 +91,8 @@ def build(name: str, seed: int):
         sys.path.insert(0, str(REPO_ROOT))  # the transformer lives in router/ for the gateway
         from router.features import SentenceEmbedder
 
-        emb = SentenceEmbedder()
+        cfg = load_params()["train"].get("embed", {})
+        emb = SentenceEmbedder(**cfg) if cfg else SentenceEmbedder()
         return Pipeline([("embed", emb), ("clf", _lr(seed))]), {"features": emb.model_name}
     if name == "tfidf_lgbm":
         if importlib.util.find_spec("lightgbm") is None:
@@ -150,13 +152,19 @@ def oof_scores(model, df, folds, seed, target, min_tau, n_jobs):
 
 
 def latency_ms(model, texts: list[str], n: int = 200) -> float:
-    """Mean time for one message at a time, as the gateway calls it."""
+    """Mean time for one message at a time, as the gateway calls it (embedding cache off,
+    as in the gateway: the test texts were already encoded)."""
     sample = texts[:n]
-    model.predict_proba(sample[:1])  # warm-up
-    t0 = time.perf_counter()
-    for t in sample:
-        model.predict_proba([t])
-    return (time.perf_counter() - t0) * 1000 / len(sample)
+    cache = os.environ.pop("ROUTER_EMBED_CACHE", None)
+    try:
+        model.predict_proba(sample[:1])  # warm-up
+        t0 = time.perf_counter()
+        for t in sample:
+            model.predict_proba([t])
+        return (time.perf_counter() - t0) * 1000 / len(sample)
+    finally:
+        if cache is not None:
+            os.environ["ROUTER_EMBED_CACHE"] = cache
 
 
 # meta.json keys copied onto the registered model version (retrain.py uses them too);
@@ -200,6 +208,7 @@ def main(argv=None) -> dict:
     ap.add_argument("--register", nargs="*", metavar="ALIAS", help="register with these aliases")
     ap.add_argument("--out", default=str(MODELS / "router"))
     args = ap.parse_args(argv)
+    os.environ.setdefault("ROUTER_EMBED_CACHE", "1")  # embed_lr: encode each text once
 
     ensure_dirs()
     params = load_params()
@@ -211,6 +220,7 @@ def main(argv=None) -> dict:
     min_tau = float(tp_cfg["min_tau"])
     deploy_calibrated = bool(tp_cfg.get("calibrate", False))
     n_jobs = tp_cfg.get("n_jobs", 1)
+    no_cal = set(tp_cfg.get("uncalibrated_only", []))
     set_seed(seed)
 
     trainval = pd.concat(
@@ -225,6 +235,9 @@ def main(argv=None) -> dict:
     results = {}
     for name in args.only or tp_cfg["candidates"]:
         for calibrated in (False, True):
+            if calibrated and name in no_cal:
+                print(f"skip {name}+cal: train.uncalibrated_only")
+                continue
             built = build_variant(name, calibrated, seed, folds)
             if built is None:
                 print(f"skip {name}: library not installed")

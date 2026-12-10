@@ -21,7 +21,7 @@ train:
   # Candidates that can be deployed: the gateway only needs scikit-learn to load them.
   # The first one is what CI trains for the quality gate: keep the usual winner first.
   candidates: [tfidf_wordchar_lr, tfidf_char_lr]
-  # Experiments for the MLflow comparison (python train.py --only embed_lr tfidf_lgbm).
+  # Experiments for the MLflow comparison (python train.py --only <name>, one per run).
   # embed_lr needs sentence-transformers, tfidf_lgbm needs lightgbm, in the gateway too.
   experimental: [embed_lr, tfidf_lgbm]
   # tau = lowest threshold where 5-fold out-of-fold auto-routed precision on train+val
@@ -32,6 +32,13 @@ train:
   cv_folds: 5              # model choice, tau and calibration all use this many folds
   calibrate: false         # deploy the sigmoid-calibrated variant (both are always logged)
   n_jobs: 4                # parallel CV fits (embed_lr always uses 1)
+  # embed_lr: an English model, small batches and no calibrated variant, so it fits in
+  # laptop memory. For the later Roman Urdu work, use
+  # sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2 (~470 MB) instead.
+  embed:
+    model_name: sentence-transformers/all-MiniLM-L6-v2   # ~90 MB
+    batch_size: 16
+  uncalibrated_only: [embed_lr]
 
 detect:                    # detect.py: when should the VM retrain?
   days: 14                 # look back this far
