@@ -1,25 +1,28 @@
 """Stage: unclear, abusive and "talk to a human" messages -> route "handoff".
 
-Seed phrases (data/seeds/handoff_seeds.yaml) are combined with prefixes/suffixes and
-light casing noise. Add real examples to the seeds file as the team writes them.
+Seed phrases (data/seeds/handoff_seeds.yaml; every list except prefixes/suffixes is a
+category) are combined with prefixes/suffixes, light casing noise and dropped punctuation.
+Add real examples to the seeds file as the team writes them, never from the team test set.
 Output: data/interim/handoff.csv
 """
 
 from __future__ import annotations
 
 import random
+import re
 
 import pandas as pd
 import yaml
 from common import INTERIM, SEEDS, ensure_dirs, load_params, normalize
 
-CATEGORIES = ["explicit", "angry", "legal_or_risk", "vague"]
+NOT_CATEGORIES = {"prefixes", "suffixes"}
 
 
 def generate(seeds: dict, n: int, rng: random.Random) -> list[tuple[str, str]]:
     out, seen = [], set()
     # every seed once first, so no seed is lost
-    pool = [(c, s) for c in CATEGORIES for s in seeds[c]]
+    categories = [c for c in seeds if c not in NOT_CATEGORIES]
+    pool = [(c, s) for c in categories for s in seeds[c]]
     for c, s in pool:
         seen.add(normalize(s))
         out.append((s, c))
@@ -29,6 +32,7 @@ def generate(seeds: dict, n: int, rng: random.Random) -> list[tuple[str, str]]:
         c, s = rng.choice(pool)
         t = rng.choice(seeds["prefixes"]) + s + rng.choice(seeds["suffixes"])
         t = t.lower() if rng.random() < 0.3 else t
+        t = re.sub(r"[.,!?']", "", t) if rng.random() < 0.2 else t  # chat without punctuation
         if normalize(t) not in seen:
             seen.add(normalize(t))
             out.append((t, c))

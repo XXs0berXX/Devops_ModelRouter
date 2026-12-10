@@ -1,5 +1,7 @@
 # Messages that must go to a human agent: explicit requests, anger/abuse,
 # legal or fraud threats, and text too vague to act on.
+# Every list except prefixes/suffixes is a category (gen_handoff.py reads them all).
+# Written from the categories, never from the team test set.
 explicit:
   - "Let me talk to a real person"
   - "I want to speak to a human"
@@ -47,5 +49,143 @@ vague:
   - "can you check"
   - "it happened again"
   - "please do something"
-prefixes: ["", "", "", "Hi, ", "Hello. ", "Excuse me, ", "Listen, "]
-suffixes: ["", "", "", " now", " please", " immediately", "!!", " asap"]
+
+# ---- added: fraud and scams (shared OTP/PIN, unknown transfers, phishing, SIM swap)
+fraud_scam:
+  - "I shared my OTP with a caller who said he was from the bank's fraud department"
+  - "got a sms with a link to update my account, i clicked it and typed my card details"
+  - "There are three transfers to an Easypaisa number I have never heard of"
+  - "someone used my debit card pin at an atm in multan while i am in karachi"
+  - "A man on WhatsApp with the bank logo as his picture asked for my CVV and I sent it"
+  - "Please treat this as urgent: funds were moved out of my account overnight without my consent"
+  - "my account was emptied, balance is zero and I did nothing"
+  - "the caller knew my name and CNIC and talked me into reading out the code sent to my phone"
+  - "unknown IBFT of PKR 150,000 from my account at 2 am"
+  - "I think my SIM was swapped, my phone has no signal and bank alerts are still coming on email"
+  - "a fake bank officer asked me to install a screen sharing app for verification, now money is missing"
+  - "i told my pin to someone pretending to be from the branch"
+  - "Received a call saying my card will be blocked unless I confirm the code, so I confirmed it"
+  - "Is the bank calling customers for biometric re-verification? I gave the caller my details"
+  - "my mobile banking password was changed and it was not me"
+  - "a phishing email took me to a page that looked exactly like your login and I entered my password"
+  - "Report fraud. Unauthorised Raast transfers from my account."
+  - "scammer has my card number and expiry and is shopping online with it"
+  - "Somebody took a loan in my name using a photocopy of my CNIC"
+  - "my card was skimmed at a petrol station, withdrawals keep happening that i did not make"
+  - "my brother's account got hacked and money is going out of it as we speak, how do we stop it"
+  - "fraud!! transactions i dont recognise keep coming one after another"
+  - "I was tricked into approving a transfer in the app by someone on the phone"
+  - "lottery call said I won a prize, I paid PKR 20,000 as tax and now they want more"
+  - "Got a text saying my account is suspended and I replied with my card number"
+  - "beta someone from 'head office' asked my father for the code on his phone and he told them"
+  - "pls block everything someone is using my account"
+  - "an investment group on telegram took my money through bank transfers, it was a scam"
+  - "my wallet linked to this account was hijacked and the money was moved out"
+  - "kindly reverse, I was conned by a person posing as a courier who asked for an OTP"
+
+# ---- added: regulator and legal threats or requests
+regulator_legal:
+  - "I am filing a complaint with the State Bank of Pakistan against your branch"
+  - "my lawyer will send you a legal notice tomorrow"
+  - "If this is not fixed I'll go to the consumer court"
+  - "I have already complained on SBP's portal, I want the bank's reply in writing"
+  - "FIA cybercrime wing asked me to get a bank statement for my fraud case"
+  - "the tax department sent an attachment order on my account, what does this mean"
+  - "police need my transaction history for an FIR, who do I contact"
+  - "My account was frozen under a court order, I need the legal department"
+  - "Ombudsman complaint will be filed if there is no reply in 24 hours"
+  - "This is a formal grievance. Please escalate it to your compliance officer."
+  - "I'm saving this chat as evidence for my case"
+  - "Kindly share the contact of the bank's legal team regarding a garnishment notice"
+  - "i will take this to the media and sbp both"
+  - "My advocate has advised me to request all records of the disputed transfers"
+  - "Under the law you must reverse unauthorised transactions or I will sue"
+  - "consumer protection complaint about insurance mis-sold on my account"
+  - "who is your complaints officer, I need the name"
+  - "Writing on behalf of my client about a dishonoured cheque, please route this to legal"
+  - "your recovery agents harass my family, I am reporting this to the police"
+  - "I want a written apology and compensation or I go to the regulator"
+
+# ---- added: bereavement / deceased customer
+bereavement:
+  - "My mother died last month, how do we claim the money in her savings account"
+  - "my husband is no longer with us and his salary account still has funds, what is the process"
+  - "I am the legal heir of a deceased account holder and need guidance on succession"
+  - "Informing the bank of my brother's death, please stop his card"
+  - "my wife passed away and her loan installment is pending, I don't know what to do"
+  - "how to close the account of a family member who passed away"
+  - "succession certificate is ready, who should I hand it to"
+  - "my grandfather's pension kept coming after he died, what should we do"
+  - "dad died, his locker is at your branch, need help"
+  - "We lost our son in an accident and his credit card bills keep coming"
+  - "The account holder has expired. I am the nominee."
+  - "need to speak to someone about a joint account with my late wife"
+  - "how does a widow get access to the joint account after her husband's death"
+  - "my uncle passed away abroad, his family here needs his bank balance"
+
+# ---- added: account closure or freezing (whole account, risk or legal context)
+closure_freeze:
+  - "close all my accounts and move the balance to my other bank"
+  - "I want to end my relationship with Rahbar Bank"
+  - "terminate my account effective today"
+  - "how do I shut down my Asaan account permanently"
+  - "I'm moving abroad for good, please close everything"
+  - "cancel my account and give me the closing balance as a pay order"
+  - "Freeze my entire account until the fraud investigation is over"
+  - "put a hold on all debits from my account, I am disputing them with the police"
+  - "my account has been blocked by the bank for no reason, unblock it now"
+  - "why is my account suddenly frozen, I can't even withdraw my salary"
+  - "I'd like to close my joint account with my ex-husband"
+  - "no longer want this bank, how do I close it and get my money out"
+  - "Please deactivate my account and delete my data"
+  - "Account closure request. Kindly process."
+  - "i want to close my business account, the company is being wound up"
+
+# ---- added: requests for a human, many phrasings
+human_request:
+  - "can I talk to a person"
+  - "live agent"
+  - "representative please"
+  - "need human support"
+  - "put me through to customer care"
+  - "connect me with the helpline staff"
+  - "is anyone there? a real human?"
+  - "talk to staff"
+  - "i need to speak to an actual person, not automated replies"
+  - "Transfer this chat to a human agent."
+  - "Please have my relationship manager call me back"
+  - "can a customer services officer phone me"
+  - "I prefer to discuss this with a person"
+  - "escalate to supervisor"
+  - "your bot doesn't understand, give me a human"
+  - "can someone speak to me in Urdu"
+  - "get a real person on this chat"
+  - "human agent now"
+  - "kindly connect me to the concerned officer"
+  - "need to talk to someone urgently"
+  - "Can I chat with a live representative?"
+  - "no more bot. person please."
+  - "who can I speak to directly about this"
+  - "connect me to the call centre"
+  - "i want a callback from the bank"
+
+# ---- added: severe distress
+distress:
+  - "I don't know what to do anymore, all my savings are gone"
+  - "please help me, I'm panicking, my family's money was in this account"
+  - "I can't pay my children's school fees because of this, I am desperate"
+  - "I'm shaking, I just lost everything I had"
+  - "my mother needs surgery tomorrow and I can't get to my money"
+  - "i feel like giving up, nothing is working"
+  - "This is an emergency, I am stuck abroad with no money and my card is blocked"
+  - "I haven't slept for two nights worrying about this loan"
+  - "please someone help, I'm an old man and I don't understand what happened to my pension"
+  - "I am crying right now, my salary vanished from my account"
+  - "i'm so stressed, debt collectors keep calling my family"
+  - "the hospital won't discharge my father until I pay and my transfer keeps failing"
+  - "everything is going wrong, I can't handle this alone"
+  - "my wedding is next week and the money is stuck, I am in a terrible state"
+  - "please, I beg you, I need help immediately"
+
+prefixes: ["", "", "", "Hi, ", "Hello. ", "Excuse me, ", "Listen, ", "Assalam o Alaikum, ", "Sir, ", "Dear Rahbar Bank, "]
+suffixes: ["", "", "", " now", " please", " immediately", "!!", " asap", " please help", " urgently"]
