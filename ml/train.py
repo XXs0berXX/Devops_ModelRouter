@@ -18,7 +18,11 @@ Model choice and tau use cross-validation on train + val, never the test or team
           still meets the gate on unseen data).
 The chosen variant is then refit on all of train + val and measured on the test split.
 
-Outputs: models/router/{model.joblib,meta.json}, reports/train_metrics.json, confusion PNGs.
+Outputs: models/router/{model.joblib,meta.json}, reports/train_metrics.json, confusion PNGs,
+reports/reference.csv (test split: text length, true/predicted route, confidence) for
+Evidently, and the drift reference (ref_mean_confidence, ref_below_tau_rate) in meta.json.
+MLflow logs model size (MB) and one-message latency; every run is tagged with the git
+commit and the dvc.lock data hash (tracking.run_tags).
 Registering in the MLflow registry is retrain.py's job (after the quality gate);
 `--register challenger` does it by hand.
 
@@ -155,6 +159,37 @@ def latency_ms(model, texts: list[str], n: int = 200) -> float:
     return (time.perf_counter() - t0) * 1000 / len(sample)
 
 
+# meta.json keys copied onto the registered model version (retrain.py uses them too);
+# detect.py reads tau and the ref_* drift reference back from @production.
+REGISTER_TAGS = (
+    "version",
+    "tau",
+    "candidate",
+    "data_hash",
+    "ref_mean_confidence",
+    "ref_below_tau_rate",
+)
+
+
+def write_reference(model, classes: list[str], test: pd.DataFrame, tau: float) -> dict:
+    """reports/reference.csv for Evidently (test split, no message text) + drift stats."""
+    proba = model.predict_proba(test["text"])
+    conf = proba.max(axis=1)
+    ref = pd.DataFrame(
+        {
+            "text_length": test["text"].str.len(),
+            "route": test["route"],
+            "predicted_route": [classes[i] for i in proba.argmax(axis=1)],
+            "confidence": conf.round(4),
+        }
+    )
+    ref.to_csv(REPORTS / "reference.csv", index=False)
+    return {
+        "ref_mean_confidence": round(float(conf.mean()), 4),
+        "ref_below_tau_rate": round(float((conf < tau).mean()), 4),
+    }
+
+
 def _no_cm(d: dict) -> dict:
     return {k: v for k, v in d.items() if k != "confusion"}
 
@@ -256,6 +291,7 @@ def main(argv=None) -> dict:
             report[split_name] = m
             png = REPORTS / f"confusion_{split_name}.png"
             confusion_png(m["confusion"], classes, png, f"{best} ({split_name})")
+    ref = write_reference(model, classes, test, tau)
 
     version = f"{best.replace('+', '-')}-{dh}-{time.strftime('%Y%m%d%H%M')}"
     out = Path(args.out)
@@ -276,6 +312,7 @@ def main(argv=None) -> dict:
         "test_macro_f1": report.get("test", {}).get("macro_f1"),
         "model_size_mb": round(size_mb, 3),
         "ms_per_msg": round(ms, 3),
+        **ref,
     }
     write_json(out / "meta.json", meta)
     report.update(model_size_mb=size_mb, ms_per_msg=ms, fit_seconds=fit_s)
@@ -284,13 +321,15 @@ def main(argv=None) -> dict:
         tracking.log_params({"candidate": best, "data_hash": dh, "tau": tau, **p})
         tracking.log_metrics(_no_cm(cvm), prefix="cv_")
         tracking.log_metrics({"model_size_mb": size_mb, "ms_per_msg": ms, "fit_seconds": fit_s})
+        tracking.log_metrics(ref)
+        tracking.log_artifact(REPORTS / "reference.csv")
         for s in ("test", "team_test"):
             if s in report:
                 tracking.log_metrics(_no_cm(report[s]), prefix=f"{s}_")
                 tracking.log_artifact(REPORTS / f"confusion_{s}.png")
 
     if args.register:
-        tags = {k: meta[k] for k in ("version", "tau", "candidate", "data_hash", "test_macro_f1")}
+        tags = {k: meta[k] for k in REGISTER_TAGS + ("test_macro_f1",)}
         params_mlflow = params["mlflow"]
         tracking.register(
             model, params_mlflow["model_name"], list(trainval["text"][:3]), tags, args.register

@@ -7,10 +7,14 @@ On the VM the trainer uses the team server: MLFLOW_TRACKING_URI=http://mlflow:50
 from __future__ import annotations
 
 import contextlib
+import functools
 import json
+import os
+import subprocess
 import time
 
-from common import REPORTS
+import yaml
+from common import ML_DIR, REPORTS
 
 try:
     import mlflow
@@ -35,6 +39,46 @@ class _LocalRun:
 _current: _LocalRun | None = None
 
 
+def _git_commit() -> str:
+    """GIT_COMMIT (set in the trainer container: the image tag is the commit), else git."""
+    sha = os.getenv("GIT_COMMIT")
+    if sha:
+        return sha
+    try:
+        git = ["git", "-C", str(ML_DIR)]
+        sha = subprocess.run(  # noqa: S603 - fixed arguments
+            [*git, "rev-parse", "HEAD"], capture_output=True, text=True, timeout=10, check=True
+        ).stdout.strip()
+        dirty = subprocess.run(  # noqa: S603 - fixed arguments
+            [*git, "status", "--porcelain", "--untracked-files=no"],
+            capture_output=True,
+            text=True,
+            timeout=10,
+            check=True,
+        ).stdout.strip()
+        return f"{sha}-dirty" if dirty else sha
+    except (OSError, subprocess.SubprocessError):
+        return "unknown"
+
+
+def _dvc_data_hash() -> str:
+    """md5 that dvc.lock records for data/processed (the split stage), or 'none'."""
+    lock = ML_DIR / "dvc.lock"
+    if not lock.exists():
+        return "none"
+    stages = (yaml.safe_load(lock.read_text()) or {}).get("stages", {})
+    for out in stages.get("split", {}).get("outs", []):
+        if out.get("path") == "data/processed":
+            return str(out.get("md5", "none"))
+    return "none"
+
+
+@functools.cache
+def run_tags() -> dict:
+    """Provenance on every run and registered version: code commit + DVC data version."""
+    return {"git_commit": _git_commit(), "dvc_lock_data_hash": _dvc_data_hash()}
+
+
 def set_experiment(name: str) -> None:
     if HAVE_MLFLOW:
         mlflow.set_experiment(name)
@@ -44,10 +88,11 @@ def set_experiment(name: str) -> None:
 def start_run(run_name: str):
     global _current
     if HAVE_MLFLOW:
-        with mlflow.start_run(run_name=run_name) as run:
+        with mlflow.start_run(run_name=run_name, tags=run_tags()) as run:
             yield run.info.run_id
     else:
         prev, _current = _current, _LocalRun(run_name)
+        _current.data["tags"].update(run_tags())
         try:
             yield None
         finally:
@@ -87,12 +132,23 @@ def alias_version(model_name: str, alias: str) -> str | None:
         return None
 
 
+def alias_tags(model_name: str, alias: str) -> dict | None:
+    """Tags of the registered version behind an alias, or None if unavailable."""
+    if not HAVE_MLFLOW:
+        return None
+    try:
+        return dict(MlflowClient().get_model_version_by_alias(model_name, alias).tags)
+    except Exception:  # noqa: BLE001 - any MLflow error means "not available"
+        return None
+
+
 def register(model, model_name: str, input_example: list[str], tags: dict, aliases: list[str]):
     """Log the sklearn pipeline in a new run, register it, tag it and set aliases."""
     if not HAVE_MLFLOW:
         print("mlflow not installed: model not registered")
         return None
-    with mlflow.start_run(run_name="register"):
+    tags = {**run_tags(), **tags}
+    with mlflow.start_run(run_name="register", tags=run_tags()):
         kw = {"input_example": input_example, "registered_model_name": model_name}
         try:  # MLflow 3.x
             info = mlflow.sklearn.log_model(model, name="router", **kw)

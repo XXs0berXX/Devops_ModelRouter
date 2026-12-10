@@ -127,7 +127,7 @@ def main(argv=None) -> int:
         print("challenger FAILED the gate, not registered:\n  " + "\n  ".join(failures))
         write_json(REPORTS / "retrain.json", result)
         return 1
-    tags = {k: candidate.meta.get(k) for k in ("version", "tau", "candidate", "data_hash")} | {
+    tags = {k: candidate.meta.get(k) for k in train.REGISTER_TAGS} | {
         "test_macro_f1": metrics["macro_f1"],
         "gate": "passed",
     }

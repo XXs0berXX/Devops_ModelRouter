@@ -1,0 +1,18 @@
+{
+  "model_version": "tfidf_wordchar_lr-634c5854a6ab-202612101611",
+  "macro_f1": 0.9181,
+  "production_macro_f1": null,
+  "auto_route_precision": 0.9637,
+  "tau": 0.66,
+  "coverage": 0.8665,
+  "accuracy": 0.9194,
+  "n_test": 794,
+  "per_route_f1": {
+    "handoff": 0.9365,
+    "llm": 0.8962,
+    "rag": 0.9191,
+    "slm": 0.9205
+  },
+  "team_test_macro_f1": 0.7974,
+  "n_team_test": 100
+}

@@ -33,6 +33,16 @@ train:
   calibrate: false         # deploy the sigmoid-calibrated variant (both are always logged)
   n_jobs: 4                # parallel CV fits (embed_lr always uses 1)
 
+detect:                    # detect.py: when should the VM retrain?
+  days: 14                 # look back this far
+  window: 200              # last N agent-reviewed messages for online accuracy
+  min_reviewed: 30         # judge accuracy only with at least this many
+  min_accuracy: 0.85       # retrain below this online accuracy
+  traffic_window: 1000     # last N messages for the confidence checks
+  min_traffic: 100         # judge drift only with at least this many
+  max_below_tau_increase: 0.10   # retrain if the below-tau rate rises more than this
+  max_confidence_drop: 0.05      # retrain if mean confidence falls more than this
+
 # CI gate thresholds are in quality_gate.yaml (read by scripts/quality_gate.py and retrain.py).
 
 mlflow:

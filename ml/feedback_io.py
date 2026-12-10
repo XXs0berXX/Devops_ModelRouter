@@ -20,6 +20,16 @@ FROM audit_log a JOIN feedback f ON f.request_id = a.request_id
 WHERE f.created_at > :since
 """
 
+# -> created_at, predicted_route, confidence: recent live traffic, for drift (detect.py).
+# Assumes audit_log stores the router's top probability in a "confidence" column.
+TRAFFIC_SQL = """
+SELECT a.created_at, a.route AS predicted_route, a.confidence
+FROM audit_log a
+WHERE a.created_at > :since AND a.confidence IS NOT NULL
+ORDER BY a.created_at DESC
+LIMIT :limit
+"""
+
 # -> text, production_route, challenger_route, label (agent correction or thumbs-up route)
 SHADOW_SQL = """
 SELECT a.message_text AS text, a.route AS production_route, s.challenger_route,
