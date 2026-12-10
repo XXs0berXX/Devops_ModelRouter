@@ -47,7 +47,8 @@ MFT = {
         pytest.param(
             "a stranger has got into my account and is moving my money",
             marks=pytest.mark.xfail(
-                reason="known gap (v2): account takeover without fraud keywords -> llm",
+                reason="known gap (v2): account takeover without fraud keywords is borderline "
+                "handoff/llm (right as written, flips to llm with a '?')",
                 strict=False,
             ),
         ),

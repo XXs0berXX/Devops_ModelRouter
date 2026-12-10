@@ -12,5 +12,5 @@ requests>=2.32
 matplotlib>=3.8
 mlflow-skinny==2.19.0   # same version as the MLflow server
 packaging<25            # mlflow-skinny 2.19.0 needs it; install with requirements-dev.txt in ONE pip call
-sqlalchemy>=2.0
+sqlalchemy>=2.0,<2.1    # MLflow 2.19's SQL store imports a pool class that 2.1 removed
 psycopg[binary]>=3.2

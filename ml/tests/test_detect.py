@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import sys
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pandas as pd
@@ -15,15 +16,23 @@ import detect  # noqa: E402
 REF = {"tau": 0.6, "ref_below_tau_rate": 0.15, "ref_mean_confidence": 0.85}
 
 
+NOW = datetime.now(UTC)
+
+
+def _ts(i: int) -> str:
+    """Recent timestamps; a higher i is newer."""
+    return (NOW - timedelta(minutes=1000 - i)).isoformat()
+
+
 def _feedback(n_right: int, n_wrong: int, n_thumbs_up: int = 0, conf: float = 0.85):
     rows = []
     for i in range(n_right):  # agent confirmed the predicted route
-        rows.append(("block my card", "slm", "slm", None, conf, i))
+        rows.append(("block my card", "slm", "slm", None, conf, _ts(i)))
     for i in range(n_wrong):  # agent corrected it
-        rows.append(("I gave my code to a caller", "slm", "handoff", None, conf, 100 + i))
+        rows.append(("I gave my code to a caller", "slm", "handoff", None, conf, _ts(100 + i)))
     for i in range(n_thumbs_up):
-        rows.append(("annual fee?", "rag", None, "up", conf, 200 + i))
-    rows.append(("??", "rag", None, "down", conf, 300))  # thumbs-down only: skipped
+        rows.append(("annual fee?", "rag", None, "up", conf, _ts(200 + i)))
+    rows.append(("??", "rag", None, "down", conf, _ts(300)))  # thumbs-down only: skipped
     return pd.DataFrame(
         rows,
         columns=[

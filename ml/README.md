@@ -32,7 +32,7 @@ With DVC: `dvc init --subdir` once, then `dvc repro` runs all of the above.
 | gen_handoff | `gen_handoff.py` + `data/seeds/handoff_seeds.yaml` | `data/interim/handoff.csv` |
 | label | `label.py` (+ `data/feedback/corrections.csv`) | `data/labelled.csv` |
 | validate | `validate.py`, fails on bad data | `reports/data_validation.json` |
-| split | `split.py`, stratified 70/15/15 + team test set | `data/processed/*.csv` |
+| split | `split.py`, stable hash split 70/15/15 + team test set | `data/processed/*.csv` |
 | train | `train.py`, every candidate (plain + calibrated) is an MLflow run, choice and τ by 5-fold CV | `models/router/`, `reports/train_metrics.json` |
 | evaluate | `evaluate.py --output …` | `reports/metrics.json` |
 
@@ -81,13 +81,13 @@ more than 0.01. Result (`reports/source_selection.json`, mean of both deployable
 
 | variant | all rows | base rows | Bitext rows | CLINC150 rows |
 |---|---|---|---|---|
-| base | 0.803 | 0.913 | 0.612 | 0.496 |
-| + Bitext | 0.842 | 0.911 | 0.986 | 0.500 |
-| + CLINC150 | 0.875 | 0.906 | 0.689 | 0.870 |
-| **+ both (kept)** | **0.902** | 0.903 | 0.984 | 0.868 |
+| base | 0.801 | 0.912 | 0.627 | 0.477 |
+| + Bitext | 0.835 | 0.910 | 0.979 | 0.477 |
+| + CLINC150 | 0.877 | 0.907 | 0.687 | 0.876 |
+| **+ both (kept)** | **0.905** | 0.904 | 0.979 | 0.882 |
 
-Both are kept. The cost on base rows (−0.010) is right at the limit. CLINC150 also helps
-on Bitext's phrasing (0.61 → 0.69), which it never saw.
+Both are kept. The cost on base rows (−0.007) is close to the limit. CLINC150 also helps
+on Bitext's phrasing (0.63 → 0.69), which it never saw.
 **Model choice and τ (cross-validated):** `train.py` gets 5-fold out-of-fold probabilities
 on train + val for every candidate, plain and sigmoid-calibrated (each its own MLflow run).
 Best = highest OOF macro-F1. τ = the lowest threshold ≥ `train.min_tau` (0.50) where OOF

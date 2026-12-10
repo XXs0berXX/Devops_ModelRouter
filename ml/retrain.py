@@ -10,6 +10,8 @@ models go to the MLflow server. Locally it works the same with a CSV export.
   3. evaluate against @production and apply quality_gate.yaml
   4. passed: register as @challenger (gateway runs it in shadow; promote.py decides).
      The very first model also becomes @production, so the gateway has one to load.
+     failed: nothing is registered, and this run's labels are taken back out of
+     corrections.csv into data/feedback/rejected_<time>.csv for review.
 
 Labels used:
   agent correction           -> corrected_route  (always)
@@ -24,6 +26,8 @@ from __future__ import annotations
 
 import argparse
 import sys
+import time
+from pathlib import Path
 
 import evaluate
 import gate
@@ -84,6 +88,19 @@ def append_corrections(new: pd.DataFrame) -> int:
     return len(both) - len(old)
 
 
+def reject_labels(new: pd.DataFrame, before: bytes | None) -> Path:
+    """Gate failed: take this run's labels back out of corrections.csv (so they cannot
+    poison later retrains) and keep them in rejected_<time>.csv for a human to review."""
+    if before is None:
+        CORRECTIONS.unlink(missing_ok=True)
+    else:
+        CORRECTIONS.write_bytes(before)
+    path = CORRECTIONS.parent / f"rejected_{time.strftime('%Y%m%d-%H%M%S')}.csv"
+    new.to_csv(path, index=False)
+    print(f"labels from this run moved to {path}; corrections.csv restored")
+    return path
+
+
 def read_feedback(args) -> pd.DataFrame:
     try:
         return read(FEEDBACK_SQL, {"since": args.since}, args.feedback_csv)
@@ -104,6 +121,7 @@ def main(argv=None) -> int:
     name = load_params()["mlflow"]["model_name"]
 
     new, stats = new_labels(read_feedback(args), args.use_thumbs_up)
+    before = CORRECTIONS.read_bytes() if CORRECTIONS.exists() else None
     stats["new_unique_labels"] = append_corrections(new)
     has_production = tracking.alias_version(name, "production") is not None
     print(stats, "| production model exists:", has_production)
@@ -125,6 +143,7 @@ def main(argv=None) -> int:
 
     if failures:
         print("challenger FAILED the gate, not registered:\n  " + "\n  ".join(failures))
+        result["rejected_labels"] = str(reject_labels(new, before))
         write_json(REPORTS / "retrain.json", result)
         return 1
     tags = {k: candidate.meta.get(k) for k in train.REGISTER_TAGS} | {

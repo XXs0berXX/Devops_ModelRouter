@@ -44,6 +44,24 @@ def compare(shadow: pd.DataFrame, min_labelled: int, min_gain: float) -> dict:
     return r
 
 
+def rollback(client, name: str) -> int:
+    """@production -> @previous. The rolled-back version also loses @challenger, so the
+    next `promote` cannot put it straight back; only a new retrain makes a new challenger."""
+    aliases = client.get_registered_model(name).aliases
+    if "previous" not in aliases:
+        print("nothing to roll back to: no @previous version")
+        return 1
+    prev, bad = str(aliases["previous"]), str(aliases.get("production"))
+    client.set_registered_model_alias(name, "production", prev)
+    client.delete_registered_model_alias(name, "previous")
+    if str(aliases.get("challenger")) == bad:
+        client.delete_registered_model_alias(name, "challenger")
+    client.set_model_version_tag(name, bad, "rolled_back", "true")
+    print(f"rolled back: production v{bad} -> v{prev}; v{bad} tagged rolled_back, not a challenger")
+    write_json(REPORTS / "promotion.json", {"decision": "rollback", "from": bad, "to": prev})
+    return 0
+
+
 def main(argv=None) -> int:
     from mlflow import MlflowClient
 
@@ -58,11 +76,12 @@ def main(argv=None) -> int:
     client = MlflowClient()
 
     if args.rollback:
-        prev = client.get_model_version_by_alias(name, "previous")
-        client.set_registered_model_alias(name, "production", prev.version)
-        print(f"rolled back: production -> v{prev.version}")
-        return 0
+        return rollback(client, name)
 
+    aliases = client.get_registered_model(name).aliases
+    if "challenger" not in aliases or "production" not in aliases:
+        print(f"no @challenger/@production pair to compare ({sorted(aliases)}); nothing to do")
+        return 0
     chal = client.get_model_version_by_alias(name, "challenger")
     prod = client.get_model_version_by_alias(name, "production")
     if chal.version == prod.version:

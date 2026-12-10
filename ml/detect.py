@@ -116,6 +116,9 @@ def main(argv=None) -> int:
     ref = load_reference(args.reference, params["mlflow"]["model_name"])
     try:
         fb = read(FEEDBACK_SQL, {"since": since}, args.feedback_csv)
+        if args.feedback_csv and "created_at" in fb.columns:  # SQL filters by date; CSV here
+            when = pd.to_datetime(fb["created_at"], utc=True, errors="coerce")
+            fb = fb[when > pd.Timestamp(since)]
         traffic = (
             fb
             if args.feedback_csv

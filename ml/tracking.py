@@ -147,9 +147,20 @@ def register(model, model_name: str, input_example: list[str], tags: dict, alias
     if not HAVE_MLFLOW:
         print("mlflow not installed: model not registered")
         return None
+    import numpy as np
+    from mlflow.models import infer_signature
+
     tags = {**run_tags(), **tags}
+    # A 1-D string array, not a list: MLflow turns a list into a DataFrame, and the TF-IDF
+    # pipeline would then iterate over its column names (signature inference failed).
+    example = np.array(input_example, dtype=object)
+    signature = infer_signature(example, model.predict(example))
     with mlflow.start_run(run_name="register", tags=run_tags()):
-        kw = {"input_example": input_example, "registered_model_name": model_name}
+        kw = {
+            "input_example": example,
+            "signature": signature,
+            "registered_model_name": model_name,
+        }
         try:  # MLflow 3.x
             info = mlflow.sklearn.log_model(model, name="router", **kw)
         except TypeError:  # MLflow 2.x

@@ -8,3 +8,5 @@
 /models/
 /reports/
 mlruns/
+# labels a failed retrain took back out of corrections.csv (retrain.py)
+/data/feedback/rejected_*.csv
