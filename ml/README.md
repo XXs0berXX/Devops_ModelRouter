@@ -324,7 +324,7 @@ labels never grade a model. Both were real bugs found by the demo below.
 The metric gate alone cannot tell this batch from a good one (CI ±0.012); screening and
 the behaviour check do the work. The good batch (`feedback_good.csv`) passes all layers:
 1 of 38 held, 0.9294 vs 0.9285, no behaviour regressions, and wins the shadow comparison
-0.909 vs 0.873.
+0.700 vs 0.680 on 100 new messages (`demo/shadow.csv`).
 
 **Demo:** `demo/README.md` runs the whole loop against a real MLflow server: detect →
 retrain → shadow → promote → rollback, and a batch of wrong labels being rejected.
