@@ -31,6 +31,7 @@ Labels used:
 
   python retrain.py                                     # on the VM (DATABASE_URL set)
   python retrain.py --feedback-csv export.csv --use-thumbs-up
+  python retrain.py --no-feedback                # first model, base data only
   python retrain.py --feedback-csv export.csv --screen-only        # -> review_<time>.csv
   python retrain.py --feedback-csv export.csv --confirmed-review reviewed.csv
 """
@@ -184,6 +185,8 @@ def reject_labels(new: pd.DataFrame, before: bytes | None) -> Path:
 
 
 def read_feedback(args) -> pd.DataFrame:
+    if args.no_feedback:  # the first model: base data only, on purpose
+        return pd.DataFrame(columns=sorted(FEEDBACK_COLUMNS))
     try:
         return read(FEEDBACK_SQL, {"since": args.since}, args.feedback_csv)
     except Exception as e:  # noqa: BLE001 - no DB or no feedback table yet: train on base data
@@ -198,6 +201,9 @@ def main(argv=None) -> int:
     ap.add_argument("--since", default="1970-01-01")
     ap.add_argument("--feedback-csv")
     ap.add_argument("--use-thumbs-up", action="store_true")
+    ap.add_argument(
+        "--no-feedback", action="store_true", help="base data only (first model), no warning"
+    )
     ap.add_argument("--min-new", type=int, default=20, help="skip below this many new labels")
     ap.add_argument(
         "--confirmed-review",

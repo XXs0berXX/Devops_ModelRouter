@@ -22,7 +22,7 @@ expect() { # expect <wanted exit code> <command...>
 }
 
 step "1. first retrain, no feedback -> v1 @challenger + @production"
-expect 0 "$PY" retrain.py
+expect 0 "$PY" retrain.py --no-feedback
 registry
 
 step "2. detect on demo/feedback_good.csv -> exit 10 (retrain needed)"

@@ -177,6 +177,13 @@ def test_review_reviewer_can_change_the_route():
     assert confirmed.iloc[0]["route"] == "llm"
 
 
+def test_no_feedback_reads_nothing_and_warns_nothing(capsys):
+    args = retrain.argparse.Namespace(no_feedback=True, since="1970-01-01", feedback_csv=None)
+    fb = retrain.read_feedback(args)
+    assert fb.empty and set(retrain.FEEDBACK_COLUMNS) <= set(fb.columns)
+    assert "WARNING" not in capsys.readouterr().out
+
+
 def test_review_needs_valid_decisions():
     new = pd.DataFrame({"text": ["a"], "route": ["rag"]})
     assert retrain.apply_review(new, None)[0] is new

@@ -20,13 +20,11 @@ Needs `ml/requirements.txt` + `ml/requirements-extra.txt` (mlflow 2.19.0, sqlalc
 Use a fresh server and an empty state folder each time, so the repo stays clean:
 
 ```bash
-# terminal 1: an MLflow server with sqlite
+# terminal 1: an MLflow server with sqlite (Linux / macOS)
 mkdir -p /tmp/mlflow/artifacts
 mlflow server --host 127.0.0.1 --port 5000 \
   --backend-store-uri sqlite:////tmp/mlflow/mlflow.db \
   --artifacts-destination /tmp/mlflow/artifacts
-# On Windows give --artifacts-destination as file:///C:/…; a bare C:\ path makes
-# artifact uploads fail with "Could not find a registered artifact repository".
 
 # terminal 2, from ml/
 export MLFLOW_TRACKING_URI=http://127.0.0.1:5000
@@ -34,13 +32,40 @@ export ML_STATE_DIR=/tmp/ml-demo-state      # empty folder: labels, splits, mode
 bash demo/run_demo.sh
 ```
 
+**On Windows** the server's `--artifacts-destination` must be a `file:///` URI with
+forward slashes; a bare `C:\...` path makes every artifact upload fail with *"Could not
+find a registered artifact repository"*. From PowerShell:
+
+```powershell
+# terminal 1
+New-Item -ItemType Directory -Force C:\mlflow-demo\artifacts | Out-Null
+mlflow server --host 127.0.0.1 --port 5000 `
+  --backend-store-uri sqlite:///C:/mlflow-demo/mlflow.db `
+  --artifacts-destination file:///C:/mlflow-demo/artifacts
+```
+
+```bash
+# terminal 2 (Git Bash), from ml/
+export MLFLOW_TRACKING_URI=http://127.0.0.1:5000
+export ML_STATE_DIR='C:\mlflow-demo\state'     # empty folder
+export PYTHONIOENCODING=utf-8                  # console output has non-ASCII characters
+bash demo/run_demo.sh
+```
+
+Delete `C:\mlflow-demo` before the next run, so it starts clean. Every demo script
+(`run_demo.sh`, `review.py`, `show_registry.py`, `make_feedback.py`, `make_shadow.py`)
+runs without warnings; step 1 uses `--no-feedback`, so the first model does not warn about
+the missing feedback database. With `python -W default` (deprecation warnings shown) the
+only one left is inside MLflow 2.19 itself (`datetime.utcnow()` in
+`mlflow/models/model.py`, logged when a model is saved), not in this repo.
+
 About 6 minutes on a laptop (four retrains).
 
 ## Steps and what you should see
 
 | # | Command | Result |
 |---|---|---|
-| 1 | `retrain.py` (no feedback) | gate passes, **v1** = `@challenger` + `@production` (test macro-F1 0.928, τ 0.76) |
+| 1 | `retrain.py --no-feedback` | gate passes, **v1** = `@challenger` + `@production` (test macro-F1 0.928, τ 0.76) |
 | 2 | `detect.py --feedback-csv demo/feedback_good.csv` | `RETRAIN: online accuracy 0.730 is 0.206 below the production baseline 0.936 (max drop 0.05) …; online accuracy 0.730 < 0.85 …`, **exit 10** (both the relative and the absolute check fire) |
 | 3 | `retrain.py --feedback-csv demo/feedback_good.csv --screen-only` | **3 of 32** correct corrections held: v1 would auto-route them elsewhere (≥ τ 0.76), e.g. *"my phone was stolen and the thief is sending money from my banking app"* (handoff; v1 said slm 0.96). Nothing trained |
 | 3a | `review.py --decision confirm`, then `retrain.py … --confirmed-review reviewed_good.csv` | the reviewer confirms the 3; v2 trains on all **32** labels: macro-F1 0.9228 vs 0.9285 (−0.006, inside the tolerance), no behaviour regressions → **v2** = `@challenger` (τ 0.78). Without the review step the 29 left scored 0.9175 (−0.011) and failed the gate on noise |
