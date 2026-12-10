@@ -25,9 +25,10 @@ above and `dvc.lock` records the data hashes. Every MLflow run and registered mo
 is tagged with the git commit and the `data/processed` hash from `dvc.lock`.
 
 After training, `reports/reference.csv` holds the test split's text length, true route,
-predicted route and confidence: the reference for Evidently drift reports (Ali Hamza) and,
-via its mean confidence and below-τ rate, for `detect.py`. `meta.json` and MLflow also record
-the model size (MB) and ms/message.
+predicted route and confidence. It is the reference for Evidently drift reports (Ammara,
+who owns dashboards and monitoring: `docs/contracts.md` §5 and §7.6) and, via its mean
+confidence and below-τ rate, for `detect.py`. `meta.json` and MLflow also record the model
+size (MB) and ms/message.
 
 | Stage | Script | Output |
 |---|---|---|

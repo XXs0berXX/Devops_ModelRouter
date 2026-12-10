@@ -1,5 +1,6 @@
-# Topics drawn from Rahbar Bank's product terms and schedule of charges (rag/docs, Ammara).
-# When Ammara's documents change, update this list so the RAG questions follow the docs.
+# Topics drawn from Rahbar Bank's product terms and schedule of charges (rag/docs, Ali Hamza:
+# backend adapters incl. RAG, docs/contracts.md §3).
+# When Ali Hamza's documents change, update this list so the RAG questions follow the docs.
 products:
   - debit card
   - Rahbar Gold debit card
