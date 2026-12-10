@@ -19,15 +19,33 @@
 /* ---------------------------------------------------------------- page chrome */
 [data-testid="stHeader"] { background: transparent; }
 [data-testid="stDecoration"], footer { display: none; }
-[data-testid="stMainBlockContainer"] { padding-top: 2.5rem; padding-bottom: 6rem; }
+/* Wide layout, capped so lines stay readable on big screens. */
+[data-testid="stMainBlockContainer"],
+[data-testid="stBottomBlockContainer"] {
+  max-width: 1180px; margin: 0 auto;
+  padding-left: 3.5rem; padding-right: 3.5rem;
+}
+[data-testid="stMainBlockContainer"] { padding-top: 3rem; padding-bottom: 6rem; }
+@media (max-width: 900px) {
+  [data-testid="stMainBlockContainer"],
+  [data-testid="stBottomBlockContainer"] { padding-left: 1.25rem; padding-right: 1.25rem; }
+}
 
 /* ---------------------------------------------------------------- sidebar */
-.brand { display: flex; flex-direction: column; gap: 2px; margin: 0 0 6px 2px; }
+/* Streamlit reserves a header strip for the collapse button above the sidebar
+   content. Float it over the top-right corner instead, so the brand sits at the top. */
+[data-testid="stSidebarHeader"] {
+  position: absolute; top: 0; right: 0; z-index: 2;
+  height: auto; padding: 1.1rem 0.75rem 0 0; margin: 0;
+}
+[data-testid="stSidebarUserContent"] { padding-top: 1.6rem; }
+
+.brand { display: flex; flex-direction: column; gap: 4px; margin: 0 0 10px 4px; }
 .brand .wordmark {
-  font-size: 1.4rem; font-weight: 600; letter-spacing: -0.02em;
+  font-size: 1.5rem; font-weight: 600; letter-spacing: -0.02em;
   color: var(--accent); line-height: 1.1;
 }
-.brand .tag { font-size: 0.8rem; color: var(--mist); }
+.brand .tag { font-size: 0.85rem; color: var(--mist); }
 
 .pill {
   display: inline-flex; align-items: center; gap: 6px;
@@ -65,7 +83,7 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-[class*="st-key-msg-user-"] { margin: 6px 0 4px; }
+[class*="st-key-msg-user-"] { margin: 10px 0 8px; }
 
 /* Bot: plain text on the left, with a sand "R" monogram. */
 [class*="st-key-msg-bot-"],
@@ -73,7 +91,7 @@
 .st-key-msg-thinking {
   position: relative;
   padding-left: 44px;
-  margin: 6px 0 14px;
+  margin: 8px 0 20px;
 }
 [class*="st-key-msg-bot-"]::before,
 [class*="st-key-msg-error-"]::before,
@@ -117,7 +135,7 @@
 }
 
 /* ---------------------------------------------------------------- route trail */
-.rt { margin-top: 4px; font-size: 0.78rem; color: var(--mist); }
+.rt { margin-top: 6px; font-size: 0.8rem; color: var(--mist); }
 .rt-steps { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
 .rt-step {
   display: inline-flex; align-items: center; gap: 6px;
@@ -183,12 +201,12 @@
 /* ---------------------------------------------------------------- empty state */
 .hello { text-align: center; margin: 12vh 0 28px; }
 .hello svg { width: 26px; height: 26px; color: var(--sand); }
-.hello h2 { font-size: 2rem; font-weight: 600; letter-spacing: -0.02em; margin: 10px 0 4px; padding: 0; color: var(--ink); }
-.hello p { color: var(--mist); margin: 0; }
+.hello h2 { font-size: 2.3rem; font-weight: 600; letter-spacing: -0.02em; margin: 10px 0 4px; padding: 0; color: var(--ink); }
+.hello p { color: var(--mist); font-size: 1.05rem; margin: 0; }
 .st-key-suggestions button {
   justify-content: flex-start; text-align: left;
   background: var(--surface); border-color: var(--line); border-radius: 14px;
-  padding: 10px 14px; color: var(--ink);
+  padding: 14px 18px; color: var(--ink);
 }
 .st-key-suggestions button:hover { border-color: var(--sand); color: var(--accent); }
 
@@ -200,6 +218,10 @@
 [data-testid="stChatInput"] textarea::placeholder { color: var(--mist); }
 
 /* ---------------------------------------------------------------- photos */
+/* The container is a flex column: push the photo's wrapper to the right edge. */
+[class*="st-key-msg-user-"] [data-testid="stElementContainer"]:has(img) {
+  align-self: flex-end; display: flex; justify-content: flex-end;
+}
 [class*="st-key-msg-user-"] [data-testid="stImage"],
 [class*="st-key-msg-user-"] [data-testid="stImageContainer"] { margin-left: auto; }
 [class*="st-key-msg-user-"] img { border-radius: 14px; border: 1px solid var(--line); }
@@ -226,3 +248,53 @@
 .sms { font-size: 0.85rem; padding: 4px 0; border-bottom: 1px solid var(--line); }
 .sms:last-child { border-bottom: none; }
 .sms span { display: block; font-size: 0.72rem; color: var(--mist); }
+
+/* ---------------------------------------------------------------- sidebar links */
+.st-key-nav { gap: 4px; margin-top: 14px; }
+.st-key-nav [data-testid="stPageLink-NavLink"] { padding: 8px 12px; border-radius: 10px; }
+.st-key-nav [data-testid="stPageLink-NavLink"] p { font-size: 0.98rem; }
+.st-key-nav [data-testid="stCaptionContainer"] {
+  margin: 18px 0 2px 12px; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em;
+}
+
+/* ---------------------------------------------------------------- staff pages */
+.page-head { margin-bottom: 8px; }
+.page-head h1 { font-size: 2.1rem; font-weight: 600; letter-spacing: -0.02em; margin: 0; padding: 0; color: var(--ink); }
+.page-head p { color: var(--mist); font-size: 1.05rem; margin: 6px 0 12px; }
+
+/* Tabs: larger labels, more air below. */
+[data-testid="stTabs"] [role="tablist"] { gap: 28px; margin-bottom: 18px; }
+[data-testid="stTabs"] [role="tab"] p { font-size: 1.02rem; font-weight: 500; }
+.empty-note {
+  text-align: center; color: var(--mist); padding: 48px 0;
+  border: 1px dashed var(--line); border-radius: 14px;
+}
+.rt-chip.small { padding: 1px 8px; font-size: 0.72rem; font-weight: 500; }
+.rt-chip.small svg { width: 12px; height: 12px; }
+
+/* Handoff cards */
+[class*="st-key-handoff-"] {
+  background: var(--surface); border: 1px solid var(--line); border-radius: 14px;
+  padding: 18px 22px; margin-bottom: 10px;
+}
+.ho-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.ho-meta { color: var(--mist); font-size: 0.88rem; }
+.ho-head .pill { margin-left: auto; }
+.ho-text {
+  margin-top: 12px; padding: 10px 14px; border-left: 3px solid var(--sand);
+  background: var(--paper); border-radius: 0 10px 10px 0;
+}
+.ho-line { display: flex; align-items: center; gap: 10px; font-size: 0.9rem; padding: 4px 0; }
+.ho-line > span:first-child { color: var(--mist); font-size: 0.8rem; min-width: 7.5em; }
+
+/* Admin */
+.st-key-audit-summary, .st-key-policy-metrics { gap: 16px; margin: 10px 0 14px; }
+.st-key-audit-summary [data-testid="stMetric"],
+.st-key-policy-metrics [data-testid="stMetric"] {
+  background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px 20px;
+}
+[data-testid="stMetricLabel"] p { color: var(--mist); font-size: 0.9rem; }
+[data-testid="stMetricValue"] { font-weight: 600; letter-spacing: -0.02em; }
+[data-testid="stDataFrame"] { margin-top: 4px; }
+[data-testid="stDownloadButton"] { margin-top: 8px; }
+[class*="st-key-model-"] { background: var(--surface); }

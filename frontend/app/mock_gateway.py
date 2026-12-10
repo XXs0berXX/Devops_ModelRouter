@@ -11,7 +11,8 @@ import re
 import threading
 import time
 import uuid
-from datetime import UTC, datetime
+from dataclasses import replace
+from datetime import UTC, datetime, timedelta
 
 from .corebank import CorebankClient, CorebankError
 from .gateway import check_image, feedback_body
@@ -80,6 +81,19 @@ def route_message(message: str, has_image: bool) -> tuple[str, float, str]:
         if match := re.search(pattern, text):
             return name, 0.91, f"{reason}: matched '{match.group(0)}'"
     return "handoff", 0.41, f"low_confidence: 0.41 below threshold {MODEL_TAU}"
+
+
+# (minutes ago, customer, session, message). Synthetic only.
+DEMO_TRAFFIC: list[tuple[int, str, str, str]] = [
+    (240, "C0002", "demo-s1", "What is my balance?"),
+    (235, "C0002", "demo-s1", "And show my last statement please"),
+    (180, "C0003", "demo-s2", "What are the fees for an Islamic savings account?"),
+    (95, "C0001", "demo-s3", "Money was debited from account 01234567890123 but no cash came out"),
+    (94, "C0001", "demo-s3", "My CNIC is 35202-1234567-1, please fix this"),
+    (60, "C0003", "demo-s4", "Worst service ever, I want to complain"),
+    (30, "C0002", "demo-s5", "I need to talk to a manager about my loan"),
+    (12, "C0003", "demo-s6", "hmm the thing from yesterday"),
+]
 
 
 def _now() -> str:
@@ -190,6 +204,25 @@ class MockGateway:
             self.feedback_log.append(body)
             if corrected_route is not None:
                 self._corrections[message_id] = corrected_route
+
+    def seed_demo(self) -> None:
+        """Add a few synthetic past conversations, so the console isn't empty on a laptop.
+
+        They go through chat() like any message (same routing and masking), then get
+        back-dated. All text is made up; identifiers are fake.
+        """
+        for minutes_ago, customer, session, text in DEMO_TRAFFIC:
+            r = self.chat(text, customer, session_id=session)
+            when = (datetime.now(UTC) - timedelta(minutes=minutes_ago)).isoformat(
+                timespec="seconds"
+            )
+            with self._lock:
+                self._audit = [
+                    replace(row, created_at=when) if row.message_id == r.message_id else row
+                    for row in self._audit
+                ]
+        with self._lock:
+            self._audit.sort(key=lambda row: row.created_at or "")
 
     def handoffs(self) -> list[Handoff]:
         with self._lock:

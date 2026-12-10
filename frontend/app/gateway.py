@@ -192,5 +192,7 @@ def get_gateway(settings: Settings | None = None) -> GatewayClient:
         from .mock_gateway import MockGateway
 
         corebank = CorebankClient(settings.corebank_url, settings.corebank_api_key, timeout=10)
-        return MockGateway(corebank=corebank)
+        mock = MockGateway(corebank=corebank)
+        mock.seed_demo()
+        return mock
     return HttpGateway(settings.gateway_url, timeout=settings.timeout_seconds)

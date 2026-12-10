@@ -1,8 +1,21 @@
 # Frontend (Streamlit)
 
-Customer chat (`Home.py`) and, later, the agent and admin console (`pages/`). The pages
-talk to the gateway through `app/gateway.py`, and to corebank only for customer names,
-OTP verification and the demo SMS inbox (`app/corebank.py`).
+`Home.py` is the entry point: it sets the theme and sidebar, then runs one of the pages in
+`views/`:
+
+| Page | URL | For |
+|---|---|---|
+| `views/chat.py` | `/` | Customers: chat, photo upload, OTP confirmation, feedback |
+| `views/agent_console.py` | `/agent` | Agents: handoff queue, correct the route and resolve |
+| `views/admin.py` | `/admin` | Admins: audit log (filters, CSV), policy and threshold, router models |
+
+The staff pages have **no login yet** (synthetic data only); add one before a real demo.
+The pages talk to the gateway through `app/gateway.py`, and to corebank only for customer
+names, OTP verification and the demo SMS inbox (`app/corebank.py`). Page logic lives in
+`app/` (`components.py`, `console.py`) so it is unit-tested.
+
+In mock mode the gateway starts with a few synthetic past conversations (two handoffs
+among them), so the console isn't empty on a fresh laptop.
 
 ## Run it on a laptop
 

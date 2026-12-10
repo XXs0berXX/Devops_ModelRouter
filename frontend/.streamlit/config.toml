@@ -22,6 +22,7 @@ font = "Inter, sans-serif"
 headingFont = "Inter, sans-serif"
 headingFontWeights = 600
 baseFontWeight = 400
+baseFontSize = 17
 baseRadius = "14px"
 buttonRadius = "full"
 showWidgetBorder = true
