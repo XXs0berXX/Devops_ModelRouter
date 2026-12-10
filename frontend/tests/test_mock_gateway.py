@@ -1,0 +1,103 @@
+import pytest
+from app.gateway import GatewayError
+from app.mock_gateway import MockGateway, mask, route_message
+
+
+@pytest.mark.parametrize(
+    ("message", "route"),
+    [
+        ("What is my balance?", "slm"),
+        ("Please block my card", "slm"),
+        ("What are the fees for an Islamic account?", "rag"),
+        ("Money was debited but no cash came out", "llm"),
+        ("I want to talk to a real person", "handoff"),
+        ("hello there", "handoff"),  # nothing matched: low confidence
+    ],
+)
+def test_keyword_routing(message, route):
+    assert route_message(message, has_image=False)[0] == route
+
+
+def test_photo_always_goes_to_vision():
+    assert route_message("fees", has_image=True)[:2] == ("vision", 1.0)
+
+
+def test_low_confidence_names_the_threshold():
+    route, confidence, reason = route_message("hello", has_image=False)
+    assert confidence < 0.76
+    assert reason.startswith("low_confidence")
+
+
+def test_mask_removes_identifiers():
+    text = mask("CNIC 35202-1234567-1, call 0300-1234567, mail a.b@x.pk, card 4417")
+    for raw in ("35202", "1234567", "a.b@x.pk", "4417"):
+        assert raw not in text
+    assert "[CNIC]" in text
+    assert "[EMAIL]" in text
+
+
+def test_chat_fills_every_contract_field():
+    gw = MockGateway()
+    r = gw.chat("Money was debited, my CNIC is 35202-1234567-1", "C0001", session_id="s-1")
+    assert r.route == "llm"
+    assert r.message_id
+    assert r.decision is not None
+    assert r.decision.masked is True  # the cloud route is masked
+    assert r.decision.backend == "llm"
+    row = gw.audit()[0]
+    assert row.message_id == r.message_id
+    assert "35202" not in (row.message_text or "")  # audit stores masked text only
+
+
+def test_chat_refuses_oversized_photo():
+    with pytest.raises(GatewayError):
+        MockGateway().chat("photo", None, image=b"x" * (4 * 1024 * 1024 + 1))
+
+
+def test_handoff_queue_and_agent_correction():
+    gw = MockGateway()
+    first = gw.chat("I want a human", "C0001", session_id="s-1")
+    second = gw.chat("hello", "C0002", session_id="s-2")
+    gw.chat("what is my balance", "C0001", session_id="s-1")
+    queue = gw.handoffs()
+    assert [h.message_id for h in queue] == [first.message_id, second.message_id]
+    assert [h.reason for h in queue] == ["requested_human", "low_confidence"]
+
+    assert first.message_id is not None
+    gw.feedback("s-1", first.message_id, corrected_route="slm")
+    assert [h.message_id for h in gw.handoffs()] == [second.message_id]
+    assert gw.feedback_log[-1]["corrected_route"] == "slm"
+
+
+def test_rating_alone_does_not_resolve_a_handoff():
+    gw = MockGateway()
+    r = gw.chat("I want a human", "C0001")
+    assert r.message_id is not None
+    gw.feedback(None, r.message_id, rating="down")
+    assert len(gw.handoffs()) == 1
+
+
+def test_feedback_validation_matches_the_http_client():
+    with pytest.raises(ValueError):
+        MockGateway().feedback("s-1", "m-1", corrected_route="vision")
+
+
+def test_audit_filters_and_order():
+    gw = MockGateway()
+    gw.chat("what is my balance", "C0001")
+    gw.chat("worst service, I want to complain", "C0001")
+    gw.chat("fees please", "C0002")
+    assert [r.route for r in gw.audit()] == ["rag", "llm", "slm"]  # newest first
+    assert [r.route for r in gw.audit(route="llm")] == ["llm"]
+    assert [r.route for r in gw.audit(masked=True)] == ["llm"]
+    assert len(gw.audit(limit=2)) == 2
+    assert gw.audit(since="2999-01-01") == []
+
+
+def test_policy_and_models():
+    gw = MockGateway()
+    policy = gw.policy()
+    assert policy.confidence_threshold == 0.70
+    assert policy.effective_threshold == 0.76  # max(policy, model tau)
+    assert policy.routes["llm"]["require_masking"] is True
+    assert {m.alias for m in gw.models()} == {"production", "challenger"}

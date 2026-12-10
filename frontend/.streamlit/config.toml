@@ -1,0 +1,11 @@
+# Rahbar Bank look. Server settings (port, address, headless) come from the
+# Dockerfile's STREAMLIT_* variables, so they are not repeated here.
+[theme]
+base = "light"
+primaryColor = "#0F5D5E"
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#EEF4F3"
+textColor = "#1B2A2F"
+
+[client]
+toolbarMode = "minimal"
