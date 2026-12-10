@@ -9,8 +9,8 @@ stages:
       size: 1872
     - path: route_map.py
       hash: md5
-      md5: e557e1da7a5571a10c8e53b6ae8f5812
-      size: 5350
+      md5: 1375449969a739e3270d757cacd8c6f1
+      size: 5699
     params:
       params.yaml:
         data.banking77_per_intent: 40
@@ -56,8 +56,8 @@ stages:
       size: 2833
     - path: route_map.py
       hash: md5
-      md5: e557e1da7a5571a10c8e53b6ae8f5812
-      size: 5350
+      md5: 1375449969a739e3270d757cacd8c6f1
+      size: 5699
     params:
       params.yaml:
         data.clinc_oos_n: 150
@@ -66,8 +66,8 @@ stages:
     outs:
     - path: data/interim/clinc.csv
       hash: md5
-      md5: b4144eb140770dd24b7c3ebc924e8dc1
-      size: 74874
+      md5: 25d69aa4d3c6f987a18dc387b2eafaf7
+      size: 72474
   collect_bitext:
     cmd: python collect_bitext.py
     deps:
@@ -77,8 +77,8 @@ stages:
       size: 2606
     - path: route_map.py
       hash: md5
-      md5: e557e1da7a5571a10c8e53b6ae8f5812
-      size: 5350
+      md5: 1375449969a739e3270d757cacd8c6f1
+      size: 5699
     params:
       params.yaml:
         data.bitext_per_intent: 40
@@ -99,8 +99,8 @@ stages:
       size: 1627
     - path: gen_rag_questions.py
       hash: md5
-      md5: 9cc9e6ad97f99a6d9f00bf1ecd3e8a94
-      size: 1634
+      md5: 8a9d51170529ea0b88317d298f3794d2
+      size: 1649
     params:
       params.yaml:
         data.rag_n: 200
@@ -108,31 +108,31 @@ stages:
     outs:
     - path: data/interim/rag_questions.csv
       hash: md5
-      md5: 6813d039a27d405cd36b93eb4da2c18b
-      size: 16194
+      md5: a48f4b7a04ba723a76ce42c79f312a1a
+      size: 16420
   gen_handoff:
     cmd: python gen_handoff.py
     deps:
     - path: data/seeds/handoff_seeds.yaml
       hash: md5
-      md5: eff3203e09f08f976ef46f3f67cb3f5c
-      size: 10364
+      md5: 44b4446780a18d4a59f8ff3415660033
+      size: 10279
     - path: gen_handoff.py
       hash: md5
-      md5: ca7ea7212636926d01ef3248f7fce02b
-      size: 1966
-    params:
-      params.yaml:
-        data.handoff_n: 420
-        seed: 42
+      md5: 8443b1c6c60b9621bda49dad1ef1f80d
+      size: 1448
     outs:
     - path: data/interim/handoff.csv
       hash: md5
-      md5: fc0876a716af326423901c69f31a3619
-      size: 38984
+      md5: 33df99d34a0fb9899a39299d72eaa4ed
+      size: 13834
   label:
     cmd: python label.py
     deps:
+    - path: augment.py
+      hash: md5
+      md5: 39d3b14c60070c7c008d6f22476300a4
+      size: 2051
     - path: data/feedback/corrections.csv
       hash: md5
       md5: 84bd8b49316e141e61a92170fa728709
@@ -151,32 +151,43 @@ stages:
       size: 26
     - path: data/interim/clinc.csv
       hash: md5
-      md5: b4144eb140770dd24b7c3ebc924e8dc1
-      size: 74874
+      md5: 25d69aa4d3c6f987a18dc387b2eafaf7
+      size: 72474
     - path: data/interim/handoff.csv
       hash: md5
-      md5: fc0876a716af326423901c69f31a3619
-      size: 38984
+      md5: 33df99d34a0fb9899a39299d72eaa4ed
+      size: 13834
     - path: data/interim/rag_questions.csv
       hash: md5
-      md5: 6813d039a27d405cd36b93eb4da2c18b
-      size: 16194
+      md5: a48f4b7a04ba723a76ce42c79f312a1a
+      size: 16420
+    - path: data/seeds/augment.yaml
+      hash: md5
+      md5: fa2e63330846139bd1c5956b53a8b6fb
+      size: 485
     - path: label.py
       hash: md5
-      md5: ddcf5e5d03533dd2ec313344a8366a0e
-      size: 1489
+      md5: 25937132f3ccef28d277110a3281a864
+      size: 2092
+    params:
+      params.yaml:
+        data.augment:
+          affix_rate: 0.3
+          lower_rate: 0.15
+          drop_punct_rate: 0.15
+        seed: 42
     outs:
     - path: data/labelled.csv
       hash: md5
-      md5: 90609b7ca88088648954fbc582cbe5cb
-      size: 471249
+      md5: 51275d002449a5f7ece5693c58715e4b
+      size: 738492
   validate:
     cmd: python validate.py
     deps:
     - path: data/labelled.csv
       hash: md5
-      md5: 90609b7ca88088648954fbc582cbe5cb
-      size: 471249
+      md5: 51275d002449a5f7ece5693c58715e4b
+      size: 738492
     - path: data/team/test_messages.csv
       hash: md5
       md5: 33decff14ae74664e46a52c08757a4ca
@@ -192,27 +203,27 @@ stages:
     outs:
     - path: reports/data_validation.json
       hash: md5
-      md5: a4ec9d2ed4b50567491228ca0920862e
+      md5: 9a2efb461d8527948933a89ed8e3decc
       size: 160
   split:
     cmd: python split.py
     deps:
     - path: data/labelled.csv
       hash: md5
-      md5: 90609b7ca88088648954fbc582cbe5cb
-      size: 471249
+      md5: 51275d002449a5f7ece5693c58715e4b
+      size: 738492
     - path: data/team/test_messages.csv
       hash: md5
       md5: 33decff14ae74664e46a52c08757a4ca
       size: 11228
     - path: reports/data_validation.json
       hash: md5
-      md5: a4ec9d2ed4b50567491228ca0920862e
+      md5: 9a2efb461d8527948933a89ed8e3decc
       size: 160
     - path: split.py
       hash: md5
-      md5: 1ea23a15d54cb905c8fa19da892c606b
-      size: 3233
+      md5: bf51bdc8d9f2579692bf2f77427f812e
+      size: 3441
     params:
       params.yaml:
         seed: 42
@@ -222,16 +233,16 @@ stages:
     outs:
     - path: data/processed
       hash: md5
-      md5: 7821ff66af1fb43bad11adbe93e435c7.dir
-      size: 482630
+      md5: a644e8e80bca187dd32046e857487963.dir
+      size: 749893
       nfiles: 4
   train:
     cmd: python train.py
     deps:
     - path: data/processed
       hash: md5
-      md5: 7821ff66af1fb43bad11adbe93e435c7.dir
-      size: 482630
+      md5: a644e8e80bca187dd32046e857487963.dir
+      size: 749893
       nfiles: 4
     - path: metrics.py
       hash: md5
@@ -243,8 +254,8 @@ stages:
       size: 6082
     - path: train.py
       hash: md5
-      md5: fd8e738ac90ee3102663b173c97ac722
-      size: 14091
+      md5: b6f3fbb80c756f648c156567273f291d
+      size: 15305
     params:
       params.yaml:
         mlflow:
@@ -264,6 +275,9 @@ stages:
           cv_folds: 5
           calibrate: false
           n_jobs: 4
+          lr:
+            C: 10.0
+            class_weight: balanced
           embed:
             model_name: sentence-transformers/all-MiniLM-L6-v2
             batch_size: 16
@@ -272,40 +286,40 @@ stages:
     outs:
     - path: models/router
       hash: md5
-      md5: 5fccb9fb1dd3fb41d34fe922c0944baf.dir
-      size: 955118
+      md5: 05179fd8d0942ababe69b02770e6e063.dir
+      size: 892686
       nfiles: 2
     - path: reports/confusion_test.png
       hash: md5
-      md5: 04b6ef008564f0652319bb657a886e63
-      size: 20254
+      md5: b6b6ff63904e58d229b9e6b52c64b206
+      size: 20270
     - path: reports/train_metrics.json
       hash: md5
-      md5: 7e7d3e9061d471d361529b08ee70f319
-      size: 2019
+      md5: d77a04223d5c8150bbc530b4cb7e5b78
+      size: 1988
   evaluate:
     cmd: python evaluate.py --output reports/metrics.json
     deps:
     - path: data/processed
       hash: md5
-      md5: 7821ff66af1fb43bad11adbe93e435c7.dir
-      size: 482630
+      md5: a644e8e80bca187dd32046e857487963.dir
+      size: 749893
       nfiles: 4
     - path: evaluate.py
       hash: md5
-      md5: cac3498d987fb0003c6e596b18d4160b
-      size: 5086
+      md5: 8a940977dfcf993da442467d12c54e48
+      size: 5108
     - path: model_io.py
       hash: md5
       md5: 89ec06d06d13ada4b84c64f97ae6f022
       size: 1544
     - path: models/router
       hash: md5
-      md5: 5fccb9fb1dd3fb41d34fe922c0944baf.dir
-      size: 955118
+      md5: 05179fd8d0942ababe69b02770e6e063.dir
+      size: 892686
       nfiles: 2
     outs:
     - path: reports/metrics.json
       hash: md5
-      md5: 64604e49584d0c906912c6ae3777103d
-      size: 406
+      md5: faae991dde675b24a8c1afd82b61ad57
+      size: 404

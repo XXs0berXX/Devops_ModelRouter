@@ -2,7 +2,8 @@
 The cases are in behaviour.py (retrain.py uses them too).
 
 Minimum functionality: clear, everyday messages must get the right route.
-Invariance: casing, a typo and punctuation must not change the route of a clear message.
+Invariance: casing, a typo, punctuation, a greeting or a polite/urgent suffix must not
+change the route of a clear message.
 
 Skipped when no model has been trained, unless REQUIRE_MODEL=1 (CI runs them after the
 quality gate has trained one). Written from the route definitions, not from any test set.

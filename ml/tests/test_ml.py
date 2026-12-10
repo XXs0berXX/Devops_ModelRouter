@@ -33,9 +33,10 @@ def test_generators_are_deterministic_and_unique():
     a = gen_rag_questions.generate(rag, 200, random.Random(1))
     assert a == gen_rag_questions.generate(rag, 200, random.Random(1))
     assert len(a) == 200 and len(set(map(str.lower, a))) == 200
-    ho = yaml.safe_load((SEEDS / "handoff_seeds.yaml").read_text())
-    h = gen_handoff.generate(ho, 200, random.Random(1))
-    assert len(h) == 200
+    ho = yaml.safe_load((SEEDS / "handoff_seeds.yaml").read_text(encoding="utf-8"))
+    h = gen_handoff.generate(ho)  # every seed once, no chat noise (augment.py adds that)
+    assert h == gen_handoff.generate(ho)
+    assert len(h) == len({t.lower() for t, _ in h}) >= 150
 
 
 def test_choose_tau_reaches_target_precision():

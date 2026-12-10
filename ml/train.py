@@ -41,6 +41,7 @@ import time
 from pathlib import Path
 
 import joblib
+import numpy as np
 import pandas as pd
 import tracking
 from common import (
@@ -51,14 +52,17 @@ from common import (
     ROUTES,
     ensure_dirs,
     load_params,
+    original_text,
     set_seed,
     write_json,
 )
+from joblib import Parallel, delayed
 from metrics import choose_tau, confusion_png, evaluate
+from sklearn.base import clone
 from sklearn.calibration import CalibratedClassifierCV
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.linear_model import LogisticRegression
-from sklearn.model_selection import StratifiedKFold, cross_val_predict
+from sklearn.model_selection import StratifiedKFold
 from sklearn.pipeline import FeatureUnion, Pipeline
 
 
@@ -73,18 +77,30 @@ def _wordchar():
     return FeatureUnion([("word", word), ("char", _char())])
 
 
-def _lr(seed):
-    return LogisticRegression(max_iter=3000, C=5.0, class_weight="balanced", random_state=seed)
+def lr_settings() -> dict:
+    """LR C and class_weight from params.yaml train.lr (chosen by tune_lr.py, 5-fold CV)."""
+    cfg = load_params()["train"].get("lr", {})
+    cw = cfg.get("class_weight", "balanced")
+    return {"C": float(cfg.get("C", 5.0)), "class_weight": None if cw in (None, "none") else cw}
+
+
+def _lr(seed, C=None, class_weight="params"):  # noqa: N803 - sklearn's name
+    s = lr_settings()
+    if C is not None:
+        s["C"] = C
+    if class_weight != "params":
+        s["class_weight"] = class_weight
+    return LogisticRegression(max_iter=3000, random_state=seed, **s)
 
 
 def build(name: str, seed: int):
     """Return (pipeline, params), or None if the candidate's library is missing."""
     if name == "tfidf_char_lr":
         pipe = Pipeline([("tfidf", _char()), ("clf", _lr(seed))])
-        return pipe, {"features": "char_wb 2-5", "clf": "lr", "C": 5.0}
+        return pipe, {"features": "char_wb 2-5", "clf": "lr", **lr_settings()}
     if name == "tfidf_wordchar_lr":
         pipe = Pipeline([("tfidf", _wordchar()), ("clf", _lr(seed))])
-        return pipe, {"features": "word 1-2 + char_wb 2-5", "clf": "lr", "C": 5.0}
+        return pipe, {"features": "word 1-2 + char_wb 2-5", "clf": "lr", **lr_settings()}
     if name == "embed_lr":
         if importlib.util.find_spec("sentence_transformers") is None:
             return None
@@ -133,14 +149,28 @@ def data_hash() -> str:
     return h.hexdigest()[:12]
 
 
+def _fit_fold(model, x_train, y_train, x_score):
+    m = clone(model).fit(x_train, y_train)
+    return m.predict_proba(x_score), [str(c) for c in m.classes_]
+
+
 def oof_scores(model, df, folds, seed, target, min_tau, n_jobs):
-    """Out-of-fold probabilities on df -> (classes, metrics incl. tau)."""
+    """Out-of-fold probabilities on df -> (classes, metrics incl. tau).
+
+    Each fold trains on the (augmented) "text" and scores its held-out rows on their
+    ORIGINAL text (common.original_text): augmentation is training-only."""
     skf = StratifiedKFold(n_splits=folds, shuffle=True, random_state=seed)
     t0 = time.time()
-    proba = cross_val_predict(
-        model, df["text"], df["route"], cv=skf, method="predict_proba", n_jobs=n_jobs
+    x_fit, x_score, y = df["text"], original_text(df), df["route"]
+    classes = sorted(y.unique())
+    splits = list(skf.split(x_fit, y))
+    results = Parallel(n_jobs=n_jobs)(
+        delayed(_fit_fold)(model, x_fit.iloc[tr], y.iloc[tr], x_score.iloc[te]) for tr, te in splits
     )
-    classes = sorted(df["route"].unique())  # cross_val_predict orders columns this way
+    proba = np.zeros((len(df), len(classes)))
+    for (_, te), (p, fold_classes) in zip(splits, results, strict=True):
+        assert fold_classes == classes, (fold_classes, classes)
+        proba[te] = p
     tau_info = choose_tau(df["route"], proba, classes, target, min_tau)
     m = evaluate(df["route"], proba, classes, tau_info["tau"])
     m.update(
@@ -181,11 +211,12 @@ REGISTER_TAGS = (
 
 def write_reference(model, classes: list[str], test: pd.DataFrame, tau: float) -> dict:
     """reports/reference.csv for Evidently (test split, no message text) + drift stats."""
-    proba = model.predict_proba(test["text"])
+    texts = original_text(test)
+    proba = model.predict_proba(texts)
     conf = proba.max(axis=1)
     ref = pd.DataFrame(
         {
-            "text_length": test["text"].str.len(),
+            "text_length": texts.str.len(),
             "route": test["route"],
             "predicted_route": [classes[i] for i in proba.argmax(axis=1)],
             "confidence": conf.round(4),
@@ -300,7 +331,7 @@ def main(argv=None) -> dict:
     }
     for split_name, df in [("test", test), ("team_test", team)]:
         if len(df):
-            m = evaluate(df["route"], model.predict_proba(df["text"]), classes, tau)
+            m = evaluate(df["route"], model.predict_proba(original_text(df)), classes, tau)
             report[split_name] = m
             png = REPORTS / f"confusion_{split_name}.png"
             confusion_png(m["confusion"], classes, png, f"{best} ({split_name})")
@@ -311,7 +342,7 @@ def main(argv=None) -> dict:
     out.mkdir(parents=True, exist_ok=True)
     joblib.dump(model, out / "model.joblib")
     size_mb = (out / "model.joblib").stat().st_size / 1e6
-    ms = latency_ms(model, list(test["text"]))
+    ms = latency_ms(model, list(original_text(test)))
     meta = {
         "version": version,
         "candidate": best,

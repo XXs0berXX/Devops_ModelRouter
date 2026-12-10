@@ -24,7 +24,15 @@ import itertools
 import numpy as np
 import pandas as pd
 import tracking
-from common import PROCESSED, REPORTS, ensure_dirs, load_params, set_seed, write_json
+from common import (
+    PROCESSED,
+    REPORTS,
+    ensure_dirs,
+    load_params,
+    original_text,
+    set_seed,
+    write_json,
+)
 from sklearn.metrics import f1_score
 from sklearn.model_selection import StratifiedKFold
 from train import build
@@ -44,7 +52,7 @@ def oof_predictions(df: pd.DataFrame, sources: set[str], candidate: str, seed: i
         fold = fold[fold["source"].isin(sources)]
         model, _ = build(candidate, seed)
         model.fit(fold["text"], fold["route"])
-        pred[te] = model.predict(df["text"].iloc[te])
+        pred[te] = model.predict(original_text(df).iloc[te])  # score on the original
     return pred
 
 

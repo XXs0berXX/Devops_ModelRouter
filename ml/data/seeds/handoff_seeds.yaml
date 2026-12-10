@@ -1,6 +1,8 @@
 # Messages that must go to a human agent: explicit requests, anger/abuse,
 # legal or fraud threats, and text too vague to act on.
-# Every list except prefixes/suffixes is a category (gen_handoff.py reads them all).
+# Every list is a category; gen_handoff.py writes each phrase once, in its own wording.
+# Greetings, "please", "asap", casing and punctuation noise are added to every route by
+# augment.py (data/seeds/augment.yaml), not here.
 # Written from the categories, never from the team test set.
 explicit:
   - "Let me talk to a real person"
@@ -186,6 +188,3 @@ distress:
   - "everything is going wrong, I can't handle this alone"
   - "my wedding is next week and the money is stuck, I am in a terrible state"
   - "please, I beg you, I need help immediately"
-
-prefixes: ["", "", "", "Hi, ", "Hello. ", "Excuse me, ", "Listen, ", "Assalam o Alaikum, ", "Sir, ", "Dear Rahbar Bank, "]
-suffixes: ["", "", "", " now", " please", " immediately", "!!", " asap", " please help", " urgently"]

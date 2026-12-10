@@ -57,6 +57,13 @@ def normalize(text: str) -> str:
     return re.sub(r"\s+", " ", str(text).strip().lower())
 
 
+def original_text(df):
+    """Text to SCORE a row on. Augmentation (augment.py) is training-only: label.py keeps
+    the un-augmented message in "text_orig", and every evaluation (CV held-out folds,
+    val/test/team, reference.csv) uses it. Rows without the column score on "text"."""
+    return df["text_orig"] if "text_orig" in df.columns else df["text"]
+
+
 def ensure_dirs() -> None:
     for d in (RAW, INTERIM, LABELLED.parent, PROCESSED, CORRECTIONS.parent, MODELS, REPORTS):
         d.mkdir(parents=True, exist_ok=True)

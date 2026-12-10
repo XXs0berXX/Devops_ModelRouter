@@ -27,7 +27,15 @@ from __future__ import annotations
 import hashlib
 
 import pandas as pd
-from common import LABELLED, PROCESSED, TEAM, ensure_dirs, load_params, normalize
+from common import (
+    LABELLED,
+    PROCESSED,
+    TEAM,
+    ensure_dirs,
+    load_params,
+    normalize,
+    original_text,
+)
 
 
 def bucket(text: str, seed: int) -> float:
@@ -58,11 +66,13 @@ def main() -> None:
     )
     team_keys = set(team["text"].map(normalize))
     before = len(df)
-    df = df[~df["text"].map(normalize).isin(team_keys)]
+    orig = original_text(df).map(normalize)
+    df = df[~orig.isin(team_keys) & ~df["text"].map(normalize).isin(team_keys)]
     if before - len(df):
         print(f"dropped {before - len(df)} rows that match the team test set")
 
-    part = assign(df["text"], s["val_size"], s["test_size"], seed)
+    # bucket by the ORIGINAL text: augmentation never moves a message between splits
+    part = assign(original_text(df), s["val_size"], s["test_size"], seed)
     part[df["source"] == "feedback"] = "train"  # never let unverified labels grade a model
     for name in ("train", "val", "test"):
         df[part == name].to_csv(PROCESSED / f"{name}.csv", index=False)

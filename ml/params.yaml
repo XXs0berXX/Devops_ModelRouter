@@ -9,7 +9,12 @@ data:
   clinc_oos_n: 150     # CLINC150 out-of-scope queries -> handoff; 0 = off
   bitext_per_intent: 40  # Bitext retail-banking rows per mapped intent; 0 = off
   rag_n: 200           # template RAG questions
-  handoff_n: 420       # generated handoff rows; + 80 Banking77 = 500 before CLINC/Bitext
+  # handoff_gen = every seed in data/seeds/handoff_seeds.yaml once, in its own wording
+  # Route-neutral chat noise (augment.py, data/seeds/augment.yaml), same odds for every route:
+  augment:
+    affix_rate: 0.3        # greeting prefix and/or polite/urgent suffix
+    lower_rate: 0.15       # all lower case
+    drop_punct_rate: 0.15  # punctuation removed
   min_chars: 1         # handoff has real one-word messages like "hi" and "?"
   max_chars: 400
 
@@ -32,6 +37,9 @@ train:
   cv_folds: 5              # model choice, tau and calibration all use this many folds
   calibrate: false         # deploy the sigmoid-calibrated variant (both are always logged)
   n_jobs: 4                # parallel CV fits (embed_lr always uses 1)
+  lr:                      # LogisticRegression for the tfidf_* candidates (tune_lr.py)
+    C: 10.0                # tune_lr.py: best 5-fold CV macro-F1 of C {1,2,5,10} x {balanced, none}
+    class_weight: balanced   # or none
   # embed_lr: an English model, small batches and no calibrated variant, so it fits in
   # laptop memory. For the later Roman Urdu work, use
   # sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2 (~470 MB) instead.

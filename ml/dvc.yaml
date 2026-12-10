@@ -33,13 +33,14 @@ stages:
   gen_handoff:
     cmd: python gen_handoff.py
     deps: [gen_handoff.py, data/seeds/handoff_seeds.yaml]
-    params: [seed, data.handoff_n]
     outs: [data/interim/handoff.csv]
 
   label:
     cmd: python label.py
     deps:
       - label.py
+      - augment.py
+      - data/seeds/augment.yaml
       - data/interim/banking77.csv
       - data/interim/cfpb.csv
       - data/interim/clinc.csv
@@ -47,6 +48,7 @@ stages:
       - data/interim/rag_questions.csv
       - data/interim/handoff.csv
       - data/feedback/corrections.csv
+    params: [seed, data.augment]
     outs: [data/labelled.csv]
 
   validate:

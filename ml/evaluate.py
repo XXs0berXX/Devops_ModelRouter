@@ -25,7 +25,7 @@ from pathlib import Path
 
 import model_io
 import pandas as pd
-from common import MODELS, PROCESSED, REPORTS, load_params, write_json
+from common import MODELS, PROCESSED, REPORTS, load_params, original_text, write_json
 from metrics import evaluate
 
 
@@ -57,7 +57,7 @@ def build_and_train() -> None:
 
 
 def score(m: model_io.LoadedModel, df: pd.DataFrame, tau: float) -> dict:
-    result = evaluate(df["route"], m.predict_proba(df["text"]), m.classes, tau)
+    result = evaluate(df["route"], m.predict_proba(original_text(df)), m.classes, tau)
     result.pop("confusion")
     return result
 

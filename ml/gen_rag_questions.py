@@ -1,7 +1,8 @@
 """Stage: RAG questions from Rahbar Bank's own documents -> route "rag".
 
 Template-based and seeded, so DVC can reproduce it exactly. Topics live in
-data/seeds/rag_topics.yaml and follow the documents in rag/docs.
+data/seeds/rag_topics.yaml and follow the documents in rag/docs. No chat noise here
+(it used to lowercase and drop "?" on rag rows only): label.py adds it to every route.
 Output: data/interim/rag_questions.csv
 """
 
@@ -27,8 +28,6 @@ def generate(seeds: dict, n: int, rng: random.Random) -> list[str]:
             q = rng.choice(seeds["templates"]).format(
                 attr=rng.choice(seeds["attributes"]), prod=rng.choice(seeds["products"])
             )
-        if rng.random() < 0.25:  # casual chat style
-            q = q.lower().rstrip("?")
         if normalize(q) not in seen:
             seen.add(normalize(q))
             out.append(q)

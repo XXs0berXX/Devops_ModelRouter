@@ -98,10 +98,14 @@ assert len(BANKING77_ROUTE_MAP) == 77, len(BANKING77_ROUTE_MAP)
 # Left out on purpose: bill_balance, bill_due, pay_bill (utility bills), routing (US routing
 # numbers), credit_score, improve_credit_score, min_payment, expiration_date (Banking77 puts
 # card expiry under rag, CLINC means "when does MY card expire"), direct_deposit.
+# Also left out: freeze_account. As slm it contradicted the handoff seeds (closure_freeze:
+# "freeze my entire account" -> handoff); as handoff its rows ("put a block on my <bank>
+# account", none mention a card) pulled "please block my debit card" towards handoff.
+# The handoff seeds already cover whole-account freezes; card blocks stay slm (Banking77,
+# Bitext block_card).
 # Out-of-scope queries ("oos") go to handoff: the bot cannot act on them.
 CLINC150_ROUTE_MAP = {
     # slm: actions and lookups on the customer's own account/card
-    "freeze_account": "slm",
     "report_lost_card": "slm",
     "pin_change": "slm",
     "card_declined": "slm",
