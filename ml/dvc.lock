@@ -14,9 +14,9 @@ stages:
     params:
       params.yaml:
         data.banking77_per_intent: 40
-        data.banking77_url_test: 
+        data.banking77_url_test:
           https://raw.githubusercontent.com/PolyAI-LDN/task-specific-datasets/master/banking_data/test.csv
-        data.banking77_url_train: 
+        data.banking77_url_train:
           https://raw.githubusercontent.com/PolyAI-LDN/task-specific-datasets/master/banking_data/train.csv
         data.max_chars: 400
         data.min_chars: 1
