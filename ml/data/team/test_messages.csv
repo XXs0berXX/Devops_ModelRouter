@@ -1,5 +1,101 @@
 text,route,author
-Please block my debit card,slm,example
-What is the annual fee on my debit card?,rag,example
-The ATM gave no cash but my account was debited,llm,example
-Let me talk to a real person,handoff,example
+"Kindly block my debit card with immediate effect, I believe I left it at a restaurant last night.",slm,style:formal
+I would like to request a replacement for my damaged debit card. Please advise on the next steps.,slm,style:formal
+Could you please confirm whether my cheque deposit from Monday has been credited to my account?,slm,style:formal
+I wish to update the mobile number registered against my account.,slm,style:formal
+card stuck pending,slm,style:terse
+freeze card,slm,style:terse
+new pin,slm,style:terse
+transfer status?,slm,style:terse
+my card is not workng at any shop since morning plz check,slm,style:typo
+i sent money to my brother yesterday he still didnt get it whats going on,slm,style:typo
+how do i unblok my pin i entered wrong 3 times,slm,style:typo
+atm says transaction declined but i have balance in acount,slm,style:typo
+"My IBFT of PKR 25,000 to a Meezan account is showing pending since yesterday, kindly check the status.",slm,style:pk_english
+"Raast payment sent to my cousin but not received at his end, please check.",slm,style:pk_english
+"I want to link my Rahbar account with my JazzCash wallet, how can I do it from the app?",slm,style:pk_english
+"Kindly activate my new debit card, it was delivered at my home address today.",slm,style:pk_english
+Why is my card getting declined AGAIN at the petrol pump?? check it now,slm,style:angry
+"Third time asking, where is my replacement card? It was supposed to arrive last week.",slm,style:angry
+"My salary was deposited this morning but my balance still shows the old amount, this is so annoying",slm,style:angry
+"Stop that payment I sent a minute ago, I typed one digit wrong in the account, hurry!",slm,style:angry
+"So I was travelling to Islamabad last week and somewhere between the airport and the hotel I think my wallet got lost, my debit card was in it, I'm not sure if anyone used it yet but I'd like it blocked and a new one sent to my home address if possible.",slm,style:rambling
+"Hi, my phone got stolen yesterday at the market and the banking app was logged in on it, I'm worried, can you sign me out everywhere and stop the app access until I get a new SIM?",slm,style:rambling
+"I tried topping up my JazzCash from the app around lunch, the money left my account but the wallet still shows the same amount and the app just says processing, how long will this take?",slm,style:rambling
+"I'm adding my mother as a beneficiary so I can send her money every month but the app keeps saying beneficiary not allowed, I've checked the IBAN twice, what should I do?",slm,style:rambling
+"It's been 3 days and my IBFT still hasn't reached, honestly what is the point of instant transfer if it takes this long, just tell me where my money is",slm,style:angry+borderline
+Could you please share the profit rate currently offered on six-month term deposits?,rag,style:formal
+May I know the documents required to open a joint account for a married couple?,rag,style:formal
+Please advise whether your credit cards are accepted for online payments outside Pakistan.,rag,style:formal
+I would appreciate details on the eligibility requirements for a car loan for salaried individuals.,rag,style:formal
+debit card renewal charges,rag,style:terse
+atm limit per day,rag,style:terse
+which card network you use,rag,style:terse
+minimum age for account,rag,style:terse
+wat r the charges if i withdraw from other bank atm,rag,style:typo
+can i use my card in dubai or do i need to tell bank first,rag,style:typo
+how mny days does a cheque take to clear,rag,style:typo
+is ther any fee for sms alerts every month,rag,style:typo
+What is the limit for sending money through Raast in one day?,rag,style:pk_english
+What is the maximum balance allowed in an Asaan account?,rag,style:pk_english
+"Are IBFT charges applied on transfers under PKR 25,000?",rag,style:pk_english
+Does Rahbar Bank offer a Shariah-compliant savings option for overseas Pakistanis?,rag,style:pk_english
+"Why on earth do you charge for SMS alerts, what exactly am I paying for each month?",rag,style:angry
+"Seriously, how long does a foreign remittance take to show up? Just tell me the normal time.",rag,style:angry
+"Your app keeps asking me to verify my identity, why is this even needed??",rag,style:angry
+"I am tired of guessing, what is the exact fee for replacing a lost card?",rag,style:angry
+"My son is going to university in Karachi next year and I was thinking of opening an account for him, he's 17 right now, so I'm wondering whether he can have his own card or whether it has to be linked to mine, and what the charges would be.",rag,style:rambling
+"We are planning Umrah in March and I'll need some riyals, so I wanted to understand how the exchange rate works if I just use my debit card there versus withdrawing cash, and whether there's any extra fee on top.",rag,style:rambling
+"I've been thinking of moving my savings into something Islamic because my father prefers it, so can you explain how the profit is calculated on your Mudarabah-based account, and is it paid monthly?",rag,style:rambling
+"I get paid in dollars by a freelance client and I'd like to know if I can receive that directly into my account here, and whether it gets converted automatically or stays in USD.",rag,style:rambling
+"I was charged 500 rupees for something called a debit card annual fee, is that a normal charge or should I be worried?",rag,style:pk_english+borderline
+"I wish to dispute a transaction of PKR 8,450 on my credit card statement which I did not authorise.",llm,style:formal
+I am writing to complain that a refund promised by the merchant two weeks ago has still not been credited.,llm,style:formal
+Please note that I was charged twice for a single purchase at a grocery store on the 4th.,llm,style:formal
+Could you summarise the outstanding balance and recent charges on my credit card account?,llm,style:formal
+double charged,llm,style:terse
+refund still missing,llm,style:terse
+unknown charge on statement,llm,style:terse
+"machine kept my card, money gone",llm,style:terse
+i got 5000 less from atm then i asked for but full amount deducted,llm,style:typo
+there is a payment from some online store i never bought anything from them,llm,style:typo
+they charged me fee on transfer that was suposed to be free,llm,style:typo
+my refund from the online shop got reversed back why,llm,style:typo
+"Cash not dispensed from the machine at Liberty Market but PKR 20,000 deducted, kindly reverse.",llm,style:pk_english
+JazzCash top up got reversed but the money has not come back in my account.,llm,style:pk_english
+"Exchange rate applied on my international purchase is much higher than what was showing that day, please review.",llm,style:pk_english
+"A standing order is debiting PKR 1,500 every month which I never set up.",llm,style:pk_english
+"You took a fee AGAIN on my cash withdrawal, I was told there are no charges, I want it back",llm,style:angry
+"Two weeks and still no refund for the cancelled flight booking, this is unacceptable, sort it out",llm,style:angry
+"Who authorised this direct debit?? I never signed anything, reverse it immediately",llm,style:angry
+"Disgusting, the machine swallowed my card and the branch did nothing",llm,style:angry
+"Last Friday I paid at a restaurant in Islamabad, the waiter took the card to the counter, and now I see two charges from them on my statement, one for the right amount and one slightly bigger a few minutes later, I'm not sure if it's a hold or a real charge but I'd like it investigated.",llm,style:rambling
+"I ordered shoes online and returned them within the week like their policy says, the shop emailed me that they had refunded it, but it's been eighteen days and nothing has appeared in my account, I've checked the statement every day.",llm,style:rambling
+"When I was in Bangkok I withdrew cash from an ATM and the rate I got was way worse than the one my friend got from another bank, and there's also a separate fee listed, so I'd like an explanation of both and a correction if something went wrong.",llm,style:rambling
+"My dad asked me to look at his credit card bill because he doesn't use the app, and there are a few small monthly charges labelled subscriptions which he says he never signed up for, can someone review them?",llm,style:rambling
+Why was I charged 300 rupees for an IBFT when your website says it's free? I want this reversed.,llm,style:pk_english+borderline
+I would like to speak with a customer service officer regarding a sensitive matter.,handoff,style:formal
+"Kindly arrange for a branch officer to contact me, as I wish to close all my accounts with the bank.",handoff,style:formal
+I have received a court notice regarding my account and need guidance from a responsible person.,handoff,style:formal
+"Following the death of my father, I need assistance with the accounts he held with you.",handoff,style:formal
+real agent pls,handoff,style:terse
+operator,handoff,style:terse
+call me,handoff,style:terse
+hmm,handoff,style:terse
+i want to tlk to someone not a machine,handoff,style:typo
+verification keeps faling i uploaded my cnic 4 times what now,handoff,style:typo
+somone called me saying they r from bank and asked my otp i gave it,handoff,style:typo
+close my acount i dont want it anymore,handoff,style:typo
+"Biometric verification failed at the branch three times, kindly have someone sort out my account opening.",handoff,style:pk_english
+"Someone has taken PKR 60,000 from my account through Raast transfers just now, I did not do these.",handoff,style:pk_english
+I will lodge a complaint with the Banking Mohtasib if this is not resolved today.,handoff,style:pk_english
+"My JazzCash got hacked and they linked my bank account, please freeze everything and get an officer to call me.",handoff,style:pk_english
+"This chatbot is useless, I have typed the same thing ten times",handoff,style:angry
+"I'm closing my account today, your staff is rude and I'm fed up",handoff,style:angry
+Enough!!! get me someone who actually works there,handoff,style:angry
+"You have ruined my month, I am never banking with you again",handoff,style:angry
+"I don't really know how to explain this, it's about the thing my brother set up last year with the joint account and now there's some issue with the papers and the branch told me to contact you, so can somebody look into it?",handoff,style:rambling
+"My elderly mother has been getting calls from a man who says he's from your bank and she has already shared some details with him, I'm scared he will empty her account, what do we do, please have someone call us.",handoff,style:rambling
+"I moved abroad last year and I've been trying to verify my identity on the app for weeks, the selfie keeps getting rejected and the NADRA check fails, I can't access my money at all and I really need someone to help me personally.",handoff,style:rambling
+"I've been a customer for twelve years and after what happened at the branch today I want to formally end this relationship, so please tell me who I should speak to about closing everything and moving my funds.",handoff,style:rambling
+"I already raised a complaint about the double charge a month ago and nobody has replied, I'm not explaining it again to a bot.",handoff,style:angry+borderline
