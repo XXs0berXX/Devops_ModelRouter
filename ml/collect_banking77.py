@@ -31,6 +31,8 @@ def main() -> None:
         [_load("train", p["banking77_url_train"]), _load("test", p["banking77_url_test"])]
     )
     df = df.rename(columns={"category": "intent"})
+    lens = df["text"].str.len()  # validate.py rejects anything outside these bounds
+    df = df[(lens >= p["min_chars"]) & (lens <= p["max_chars"])]
     n = p.get("banking77_per_intent")
     if n:  # shuffle, then keep the first n per intent (works on pandas 2 and 3)
         df = df.sample(frac=1, random_state=params["seed"]).groupby("intent").head(n)

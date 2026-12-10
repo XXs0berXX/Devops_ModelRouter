@@ -10,7 +10,7 @@ vision backend by input type. The router only returns probabilities; the gateway
 ```bash
 pip install -r ml/requirements.txt -r ml/requirements-extra.txt
 cd ml
-python collect_banking77.py && python collect_cfpb.py && python gen_rag_questions.py \
+python collect_banking77.py && python collect_cfpb.py --allow-fail && python gen_rag_questions.py \
   && python gen_handoff.py && python label.py && python validate.py && python split.py
 python train.py                 # deployable candidates; runs go to ./mlruns
 python train.py --only embed_lr tfidf_lgbm   # experiments for the comparison
