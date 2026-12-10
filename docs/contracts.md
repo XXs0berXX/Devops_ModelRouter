@@ -167,8 +167,8 @@ effective_threshold = max(policy.confidence_threshold, model tau)
 - The policy stays the bank's override: it can only make routing stricter than the model's
   own τ, never looser.
 - Current values: model τ **0.76**, policy **0.70**, so the effective threshold is **0.76** (measured precision per threshold: `ml/README.md`, "Final model and thresholds").
-- On the test split, 0.70 auto-routes 84.9% of messages at 0.976 precision, against 88.6%
-  at 0.963 with τ.
+- On the test split, τ 0.76 auto-routes 86.3% of messages at 0.967 precision, against
+  90.9% at 0.960 with the policy's 0.70.
 
 ### 7.6 Router metrics (for Ammara's dashboards; names in §5 style)
 ```
@@ -188,4 +188,5 @@ decision.
 **Drift reference for Evidently (Ammara):** each training run writes
 `ml/reports/reference.csv` (`text_length`, `route`, `predicted_route`, `confidence` on the
 test split). The registered model version carries `ref_mean_confidence` and
-`ref_below_tau_rate` as tags. Compare live `audit_log` traffic against these.
+`ref_below_tau_rate` as tags, plus `ref_accuracy` (test-split accuracy, the baseline
+`detect.py` compares live accuracy against). Compare live `audit_log` traffic against these.
