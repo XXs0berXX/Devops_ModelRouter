@@ -359,25 +359,28 @@ hash of the text: adding feedback never moves rows between train and test, and u
 labels never grade a model. Both were real bugs found by the demo below.
 
 **Defence in layers, measured on the demo's 112 deliberately wrong labels**
-(`demo/feedback_bad.csv`, final model as `@production`; demo steps 6 and 6a):
+(`demo/feedback_bad.csv`, final model as `@production`; demo steps 6–6b):
 
 | layer | what it did |
 |---|---|
 | 1. screening (`retrain.screen_confidence: tau`, 0.76) | held **95 of 112** for review (at the earlier fixed 0.9: 81) |
-| 1b. second check (`demo/review.py`) | the reviewer **rejects all 95**; 17 wrong labels remain. That is below `--min-new` 20, so a normal run would not even retrain; the demo forces it (`--min-new 1`) to test the next layers |
+| 1b. second check (`demo/review.py`) | the reviewer **rejects all 95**; 17 wrong labels remain. That is below `--min-new` 20, so the normal run skips training and keeps them pending (step 6a); the demo then forces a retrain on the pending 17 (`--min-new 1`, step 6b) to test the next layers |
 | 2. metric gate | test macro-F1 0.9160 vs 0.9285 (**−0.0125**): **failed**, just outside the 0.01 tolerance |
 | 3. behaviour check | (a) 0 of 187 confident cases lost; (b) **7 of 32** cases production gets right or clarifies would now be auto-routed wrongly (*"please block my debit card"* and 6 variants → rag): **failed** |
 | 4. shadow comparison (`promote.py`) | not reached; would compare on labelled live traffic before `@production` moves |
 
-The good batch (`feedback_good.csv`, steps 3–4) passes: screening holds 3 of its 32
-correct corrections, the reviewer confirms them, v2 trains on all 32 and scores 0.9228
-vs 0.9285 (−0.006, inside the tolerance) with no behaviour regressions, and its shadow
-comparison on 300 new messages is 0.663 vs 0.657: **not significant** (paired bootstrap
-95% CI [−0.010, +0.027], McNemar p 0.73, 5 vs 3 discordant messages). The demo rule
-(challenger ≥ production) promotes it anyway; the recommended live rule (CI lower bound
-> 0) would not have. Note that when a run skips training (below `--min-new`), its labels
-stay in `corrections.csv` and are trained with the next run's; only a gate failure takes
-them back out.
+The good batch (`feedback_good.csv`, steps 3–4) passes the gate: screening holds 3 of its
+32 correct corrections, the reviewer confirms them, v2 trains on all 32 and scores 0.9228
+vs 0.9285 (−0.006, inside the tolerance) with no behaviour regressions. In shadow,
+**v2 is non-inferior, not better:** on 300 new messages it gets 0.663 vs 0.657 (+0.007, paired bootstrap 95% CI [−0.010, +0.027], McNemar p = 0.73); the two models disagree on only 8 of 300 (5 for v2, 3 for v1). By kind: corrected kinds 0.750 vs 0.742 (CI [−0.025, +0.042]), unrelated traffic 0.606 vs 0.600 (CI [−0.011, +0.028]). The demo promotes it only because `min_gain` is 0.0; under the recommended live rule (CI lower bound > 0) it would **not** be promoted. That is expected: 32 corrections among ~4,250 training rows (train + val; ~5,000 labelled in all) barely move the model.
+
+**`--min-new` counts labels not yet trained on.** `data/feedback/trained.json` records the
+correction labels (normalized text, count and SHA-256) that the last model to pass the gate
+trained on. `--min-new` compares `corrections.csv` against it, so labels from a run
+skipped below the threshold count towards the next run instead of piling up unseen
+(earlier, only the labels new in *this* run were counted). A gate failure takes that
+whole untrained batch out of `corrections.csv` into `rejected_<time>.csv`; labels already
+in a passed model stay.
 
 **Demo:** `demo/README.md` runs the whole loop against a real MLflow server: detect →
 retrain → shadow → promote → rollback, and a batch of wrong labels being rejected.

@@ -9,7 +9,9 @@ models go to the MLflow server. Locally it works the same with a CSV export.
      different route with confidence >= production's tau; retrain.screen_confidence)
      goes to data/feedback/review_<time>.csv for a second human check instead of
      training; the rest is appended to corrections.csv
-     (in ML_STATE_DIR, so labels pile up across runs).
+     (in ML_STATE_DIR, so labels pile up across runs). --min-new counts labels no
+     passed model has trained on yet (data/feedback/trained.json), so a run skipped
+     below the threshold carries its labels over to the next one.
      Second check: a reviewer fills the review file's "decision" column (confirm /
      reject) and passes it back with --confirmed-review: confirmed labels skip screening
      (a second human already checked them), rejected ones are discarded, rows without a
@@ -21,8 +23,9 @@ models go to the MLflow server. Locally it works the same with a CSV export.
      gets right or would clarify (cases both would clarify do not count)
   5. passed: register as @challenger (gateway runs it in shadow; promote.py decides).
      The very first model also becomes @production, so the gateway has one to load.
-     failed: nothing is registered, and this run's labels are taken back out of
-     corrections.csv into data/feedback/rejected_<time>.csv for review.
+     failed: nothing is registered, and the batch it trained on (every label not yet
+     in a passed model) is taken back out of corrections.csv into
+     data/feedback/rejected_<time>.csv for review.
 
 Labels used:
   agent correction           -> corrected_route  (always)
@@ -39,6 +42,8 @@ Labels used:
 from __future__ import annotations
 
 import argparse
+import hashlib
+import json
 import sys
 import time
 from pathlib import Path
@@ -171,16 +176,51 @@ def screen_labels(
     return new[~held], review
 
 
-def reject_labels(new: pd.DataFrame, before: bytes | None) -> Path:
-    """Gate failed: take this run's labels back out of corrections.csv (so they cannot
-    poison later retrains) and keep them in rejected_<time>.csv for a human to review."""
-    if before is None:
+TRAINED = CORRECTIONS.parent / "trained.json"  # correction labels the last passed model used
+
+
+def _corrections() -> pd.DataFrame:
+    if CORRECTIONS.exists() and CORRECTIONS.stat().st_size:
+        return pd.read_csv(CORRECTIONS)
+    return pd.DataFrame(columns=["text", "route"])
+
+
+def _trained_keys() -> set[str]:
+    if not TRAINED.exists():
+        return set()
+    return set(json.loads(TRAINED.read_text(encoding="utf-8"))["keys"])
+
+
+def untrained_labels() -> pd.DataFrame:
+    """Correction labels no passed model has trained on yet: this run's new ones plus any
+    a skipped run (below --min-new) left in corrections.csv. --min-new counts these, so
+    labels cannot pile up below the threshold forever."""
+    corr = _corrections()
+    return corr[~corr["text"].map(normalize).isin(_trained_keys())]
+
+
+def mark_trained() -> int:
+    """Gate passed: every label in corrections.csv is now in a model."""
+    keys = sorted(set(_corrections()["text"].map(normalize)))
+    digest = hashlib.sha256("\n".join(keys).encode()).hexdigest()
+    TRAINED.parent.mkdir(parents=True, exist_ok=True)
+    write_json(TRAINED, {"rows": len(keys), "sha256": digest, "keys": keys})
+    return len(keys)
+
+
+def reject_labels(batch: pd.DataFrame) -> Path:
+    """Gate failed: take the batch the candidate trained on (all untrained labels) back
+    out of corrections.csv, so it cannot poison later retrains, and keep it in
+    rejected_<time>.csv for a human to review. Labels already in a passed model stay."""
+    corr = _corrections()
+    keep = corr[~corr["text"].map(normalize).isin(set(batch["text"].map(normalize)))]
+    if keep.empty:
         CORRECTIONS.unlink(missing_ok=True)
     else:
-        CORRECTIONS.write_bytes(before)
+        keep.to_csv(CORRECTIONS, index=False)
     path = CORRECTIONS.parent / f"rejected_{STAMP}.csv"
-    new.to_csv(path, index=False)
-    print(f"labels from this run moved to {path}; corrections.csv restored")
+    batch.to_csv(path, index=False)
+    print(f"{len(batch)} untrained label(s) moved to {path}; corrections.csv keeps {len(keep)}")
     return path
 
 
@@ -204,7 +244,12 @@ def main(argv=None) -> int:
     ap.add_argument(
         "--no-feedback", action="store_true", help="base data only (first model), no warning"
     )
-    ap.add_argument("--min-new", type=int, default=20, help="skip below this many new labels")
+    ap.add_argument(
+        "--min-new",
+        type=int,
+        default=20,
+        help="skip below this many labels not yet trained on (incl. earlier skipped runs')",
+    )
     ap.add_argument(
         "--confirmed-review",
         help="a review_<time>.csv with a decision column (confirm/reject) filled by a reviewer",
@@ -240,11 +285,15 @@ def main(argv=None) -> int:
         write_json(REPORTS / "retrain.json", {**stats, "retrained": False, "screen_only": True})
         return 0
     new = pd.concat([new, confirmed], ignore_index=True)  # confirmed: second check passed
-    before = CORRECTIONS.read_bytes() if CORRECTIONS.exists() else None
     stats["new_unique_labels"] = append_corrections(new)
+    batch = untrained_labels()
+    stats["untrained_labels"] = len(batch)
     print(stats, "| production model exists:", has_production)
-    if has_production and stats["new_unique_labels"] < args.min_new:
-        print(f"only {stats['new_unique_labels']} new labels (< {args.min_new}); not retraining")
+    if has_production and len(batch) < args.min_new:
+        print(
+            f"only {len(batch)} label(s) not yet trained on (< {args.min_new}); not retraining."
+            " They stay in corrections.csv and count towards the next run."
+        )
         write_json(REPORTS / "retrain.json", {**stats, "retrained": False})
         return 0
 
@@ -288,7 +337,7 @@ def main(argv=None) -> int:
 
     if failures:
         print("challenger FAILED the gate, not registered:\n  " + "\n  ".join(failures))
-        result["rejected_labels"] = str(reject_labels(new, before))
+        result["rejected_labels"] = str(reject_labels(batch))
         write_json(REPORTS / "retrain.json", result)
         return 1
     tags = {k: candidate.meta.get(k) for k in train.REGISTER_TAGS} | {
@@ -300,6 +349,7 @@ def main(argv=None) -> int:
     result["registered_version"] = tracking.register(
         candidate.model, name, list(test_texts[:3]), tags, aliases
     )
+    result["trained_labels"] = mark_trained()
     write_json(REPORTS / "retrain.json", result)
     if result["registered_version"]:
         print("gate passed; the gateway can now run @challenger in shadow")

@@ -193,3 +193,52 @@ def test_review_needs_valid_decisions():
         retrain.apply_review(
             new, pd.DataFrame({"text": ["a"], "route": ["rag"], "decision": ["maybe"]})
         )
+
+
+@pytest.fixture
+def feedback_dir(tmp_path, monkeypatch):
+    monkeypatch.setattr(retrain, "CORRECTIONS", tmp_path / "corrections.csv")
+    monkeypatch.setattr(retrain, "TRAINED", tmp_path / "trained.json")
+    monkeypatch.setattr(retrain, "STAMP", "test")
+    return tmp_path
+
+
+def _labels(n: int, start: int = 0) -> pd.DataFrame:
+    return pd.DataFrame({"text": [f"msg {i}" for i in range(start, start + n)], "route": "slm"})
+
+
+def test_min_new_counts_labels_skipped_runs_left_behind(feedback_dir):
+    retrain.append_corrections(_labels(32))
+    retrain.mark_trained()  # v2 passed on these 32
+    assert retrain.untrained_labels().empty
+    # run 1: 17 new, below --min-new 20 -> skipped, labels stay in corrections.csv
+    assert retrain.append_corrections(_labels(17, 100)) == 17
+    assert len(retrain.untrained_labels()) == 17
+    # run 2 with nothing new: the 17 still count (the old code saw 0 here)
+    assert retrain.append_corrections(_labels(0)) == 0
+    assert len(retrain.untrained_labels()) == 17
+    # run 3: 5 more -> 22 >= 20, retrain
+    retrain.append_corrections(_labels(5, 200))
+    assert len(retrain.untrained_labels()) == 22
+
+
+def test_gate_failure_rejects_the_whole_untrained_batch_only(feedback_dir):
+    retrain.append_corrections(_labels(32))
+    retrain.mark_trained()
+    retrain.append_corrections(_labels(17, 100))  # skipped run
+    retrain.append_corrections(_labels(5, 200))  # this run
+    path = retrain.reject_labels(retrain.untrained_labels())
+    assert len(pd.read_csv(path)) == 22
+    left = pd.read_csv(retrain.CORRECTIONS)
+    assert list(left["text"]) == list(_labels(32)["text"])  # trained labels stay
+    assert retrain.untrained_labels().empty
+
+
+def test_mark_trained_records_count_and_hash(feedback_dir):
+    retrain.append_corrections(_labels(3))
+    assert retrain.mark_trained() == 3
+    saved = retrain.json.loads(retrain.TRAINED.read_text())
+    assert saved["rows"] == 3 and len(saved["sha256"]) == 64
+    # no trained.json yet (first run on an old state dir): everything counts as untrained
+    retrain.TRAINED.unlink()
+    assert len(retrain.untrained_labels()) == 3

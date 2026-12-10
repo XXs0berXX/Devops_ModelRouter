@@ -51,11 +51,14 @@ step "6. wrong labels in demo/feedback_bad.csv: screening holds most, the review
 expect 0 "$PY" retrain.py --feedback-csv demo/feedback_bad.csv --screen-only
 expect 0 "$PY" demo/review.py --decision reject --out "$ML_STATE_DIR/reviewed_bad.csv"
 
-step "6a. REJECT: retrain on the wrong labels screening let through -> gate fails, nothing registered"
-# --min-new 1: only 17 labels are left, below the default 20, so a normal run would skip
-# training; force it to show what the gate does with labels screening missed
-expect 1 "$PY" retrain.py --feedback-csv demo/feedback_bad.csv \
-  --confirmed-review "$ML_STATE_DIR/reviewed_bad.csv" --min-new 1
+step "6a. the 17 wrong labels screening let through: below --min-new 20 -> skipped, kept for the next run"
+expect 0 "$PY" retrain.py --feedback-csv demo/feedback_bad.csv \
+  --confirmed-review "$ML_STATE_DIR/reviewed_bad.csv"
+
+step "6b. REJECT: force a retrain on the 17 pending labels -> gate fails, nothing registered"
+# --min-new counts labels no passed model has trained on, so the 17 that 6a skipped count
+# here although this run adds none. --min-new 1 forces training to test the gate.
+expect 1 "$PY" retrain.py --min-new 1 --no-feedback
 registry
 
 step "done"
