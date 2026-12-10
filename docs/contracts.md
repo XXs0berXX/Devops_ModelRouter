@@ -166,7 +166,7 @@ effective_threshold = max(policy.confidence_threshold, model tau)
 - Below the effective threshold, the gateway asks the customer to clarify, or hands off.
 - The policy stays the bank's override: it can only make routing stricter than the model's
   own τ, never looser.
-- Current values: model τ **0.65**, policy **0.70**, so the effective threshold is **0.70**.
+- Current values: model τ **0.71**, policy **0.70**, so the effective threshold is **0.71** (measured precision per threshold: `ml/README.md`, "Final model and thresholds").
 - On the test split, 0.70 auto-routes 84.9% of messages at 0.976 precision, against 88.6%
   at 0.963 with τ.
 

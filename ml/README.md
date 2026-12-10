@@ -37,8 +37,8 @@ size (MB) and ms/message.
 | collect_clinc | `collect_clinc.py`, mapped CLINC150 banking intents + out-of-scope → handoff | `data/interim/clinc.csv` |
 | collect_bitext | `collect_bitext.py`, mapped Bitext retail-banking intents, 40 per intent | `data/interim/bitext.csv` |
 | gen_rag_questions | `gen_rag_questions.py` + `data/seeds/rag_topics.yaml` | `data/interim/rag_questions.csv` |
-| gen_handoff | `gen_handoff.py` + `data/seeds/handoff_seeds.yaml` | `data/interim/handoff.csv` |
-| label | `label.py` (+ `data/feedback/corrections.csv`) | `data/labelled.csv` |
+| gen_handoff | `gen_handoff.py` + `data/seeds/handoff_seeds.yaml`, every seed phrase once | `data/interim/handoff.csv` |
+| label | `label.py` + `augment.py` (route-neutral chat noise, training-only) (+ `data/feedback/corrections.csv`) | `data/labelled.csv` |
 | validate | `validate.py`, fails on bad data | `reports/data_validation.json` |
 | split | `split.py`, stable hash split 70/15/15 + team test set | `data/processed/*.csv` |
 | train | `train.py`, every candidate (plain + calibrated) is an MLflow run, choice and τ by 5-fold CV | `models/router/`, `reports/train_metrics.json` |
@@ -96,6 +96,51 @@ more than 0.01. Result (`reports/source_selection.json`, mean of both deployable
 
 Both are kept. The cost on base rows (−0.007) is close to the limit. CLINC150 also helps
 on Bitext's phrasing (0.63 → 0.69), which it never saw.
+**Training-data noise (`augment.py`, training-only).** The generators used to add chat
+noise to one route only: greetings, "please", "asap", "!!" and lower-casing on handoff
+rows, lower-casing and a dropped "?" on rag rows. Those became route markers ("!!" was
+seen only in handoff, so *"please block my debit card!!"* went to handoff). Now the
+generators write clean text, and `label.py` applies one seeded step (`augment.py`,
+affixes in `data/seeds/augment.yaml`, rates in `params.yaml: data.augment`) with the same
+probability to the base rows of every route; agent corrections are not augmented.
+The noise is for **training only**: each row keeps its original in `text_orig`, the split
+hashes the original, CV trains on the noisy text but scores the held-out fold on the
+original, and val, test, team and `reference.csv` are scored on the original.
+
+Fair comparison (`scripts/compare_augmentation.py`, MLflow experiment
+`…-augmentation`): the same 4,113 CV originals and 745 test originals, one fold
+assignment, each setup trained on its own noisy rows:
+
+| setup | 5-fold CV macro-F1 | τ | test macro-F1 | test auto-route precision |
+|---|---|---|---|---|
+| old: handoff-/rag-only noise, Bitext 40 | 0.8963 | 0.67 | 0.9278 | 0.969 |
+| **new: route-neutral noise, Bitext 40 (kept)** | **0.8975** | 0.67 | 0.9248 | 0.963 |
+| new: route-neutral noise, Bitext 80 | 0.8966 | 0.68 | 0.9214 | 0.970 |
+
+The earlier "CV drop" (0.918 → 0.906) was an artefact: the old CV was scored on rows that
+carried the handoff-only markers. On equal terms the three are within noise; the new
+setup is chosen by CV, and it removes the marker. Bitext 80 did not help, so it stays 40.
+
+**CLINC `freeze_account` is left out** (`route_map.py`): as `slm` it contradicted the
+handoff seeds about frozen accounts, and as `handoff` its *"put a block on my … account"*
+rows pulled card blocks towards handoff. Card blocks stay `slm` via Banking77 and Bitext.
+
+**LR settings (`tune_lr.py`, 5-fold CV on train + val, one MLflow run each in
+`…-lr-tuning`, chosen by CV macro-F1 only):**
+
+| C | class_weight | CV macro-F1 | τ | CV coverage |
+|---|---|---|---|---|
+| **10** | **balanced** | **0.9070** | 0.71 | 85.6% |
+| 5 | balanced | 0.9024 | 0.66 | 85.2% |
+| 2 | balanced | 0.9002 | 0.62 | 82.4% |
+| 10 | none | 0.8997 | 0.74 | 84.6% |
+| 5 | none | 0.8965 | 0.70 | 84.0% |
+| 1 | balanced | 0.8944 | 0.59 | 79.5% |
+| 2 | none | 0.8869 | 0.65 | 82.6% |
+| 1 | none | 0.8741 | 0.62 | 79.5% |
+
+`params.yaml: train.lr` is now C = 10, balanced.
+
 **Model choice and τ (cross-validated):** `train.py` gets 5-fold out-of-fold probabilities
 on train + val for every candidate, plain and sigmoid-calibrated (each its own MLflow run).
 Best = highest OOF macro-F1. τ = the lowest threshold ≥ `train.min_tau` (0.50) where OOF
@@ -106,7 +151,48 @@ calibration gave the same OOF macro-F1 and coverage with a higher τ. τ is save
 `models/router/meta.json` and as the MLflow model-version tag `tau`; Zarmeen copies it into
 `policies/policy.yaml`.
 
+## Final model and thresholds
+
+`tfidf_wordchar_lr`, C = 10, balanced, on the route-neutral data (`reports/metrics.json`,
+copy in `reports/metrics_v3.json`): 5-fold CV macro-F1 **0.907**, test macro-F1
+**0.926** (766 rows), auto-route precision 0.964 at **τ = 0.71**, coverage 86.9%;
+team set 0.781 (reported, not used to choose). Gate passes.
+
+Measured on the final model, scored on original text:
+
+| split | threshold | coverage | auto-route precision | wrongly auto-routed |
+|---|---|---|---|---|
+| test (766) | model τ 0.71 | 86.9% | **0.964** | 24 |
+| test (766) | policy 0.70 | 87.7% | 0.963 | 25 |
+| team (100) | model τ 0.71 | 74.0% | **0.905** | 7 |
+| team (100) | policy 0.70 | 76.0% | 0.908 | 7 |
+
+The 95% auto-route precision target **holds in-distribution** (test split: 0.964) but
+**not on the varied team set** (0.905 at τ, 0.908 at 0.70: 7 of 74–76 auto-routed
+messages wrong). τ was chosen on public-dataset phrasing; real customer messages are more
+varied, so live precision will likely sit below 0.95 until feedback retrains cover it.
+On 100 messages the team numbers are rough (±~0.06).
+
+**Recommendation:** keep Zarmeen's policy threshold of **0.70** for launch. The
+effective threshold is `max(0.70, τ)` (`docs/contracts.md` §7.5), so today τ = 0.71
+applies; the two differ by one point and give the same precision. Let `detect.py` watch
+live accuracy on agent-reviewed messages (retrain below 0.85) rather than raising the
+threshold on the team set's evidence, which would cut coverage for every customer.
+
+**Known gap: "please block my debit card"** (`behaviour.KNOWN_GAPS`, xfail). The final
+model gives it handoff 0.47 / slm 0.42, below τ, so the gateway asks the customer to
+clarify; *"please block my card"* is slm 0.96 and *"I lost my card, please freeze it"*
+slm 0.99. Diagnosis: "debit card" occurs in 33 of 4,224 train + val rows: 30 rag (product
+questions), 2 handoff (fraud reports), 1 slm. So the phrase pulls away from slm even
+though "block … card" is slm in 12 of 14 rows. Removing the handoff-only noise and the
+CLINC `freeze_account` rows narrowed it, but no rule-based data change fixed it without
+writing training rows from the behaviour case itself, which we don't do. Agent
+corrections of this exact kind are what the loop is for.
+
 ## Model comparison (deployed: `tfidf_wordchar_lr`)
+
+*Measured on the earlier data (before route-neutral noise and LR tuning, C = 5); the
+choice of model family stands, the deployed numbers are in "Final model" above.*
 
 All four candidates on the same data (`train.py --only <candidate>`, MLflow runs in
 `mlruns/`). The model is **chosen by 5-fold CV and the test split only**; the team set is
@@ -155,7 +241,9 @@ default candidate (about a minute), which gates every PR on the training code it
 The quality-gate job also runs `pytest ml/tests`, then the behaviour tests
 (`tests/test_behaviour.py`, cases in `behaviour.py`) on the model it just trained:
 clear messages per route must get the right route, and casing, a typo or punctuation
-must not change it. One known gap is marked xfail (`behaviour.KNOWN_GAPS`).
+must not change it, and neither must a greeting ("Hi, ", "Hello, ") or a polite or
+urgent suffix (" please", " asap"). Two known gaps are marked xfail
+(`behaviour.KNOWN_GAPS`).
 
 **Gate thresholds** (`quality_gate.yaml`): macro-F1 ≥ 0.85, auto-route precision ≥ 0.95,
 and not worse than `@production` by more than **0.01** macro-F1. The 0.01 is measured,
@@ -183,8 +271,17 @@ splits, models and feedback corrections live on the `ml-data` volume (`ML_STATE_
      `data/feedback/review_<time>.csv` for a second human check, not into training
      (counted as `held_for_review` in `reports/retrain.json`);
   3. retrain → quality gate vs `@production` (above), plus a **behaviour regression
-     check**: the challenger must pass every `behaviour.py` case `@production` passes,
-     so a known gap cannot block every retrain;
+     check** defined by the live outcome (each model auto-routes at ≥ its own τ, else
+     the gateway asks to clarify). A `behaviour.py` case is a regression if
+     (a) `@production` gets it right with confidence ≥ its τ and the challenger's top
+     route is wrong, or (b) the challenger would auto-route it **wrongly** (≥ its τ)
+     while `@production` would not (right, or below its τ). Cases both models would
+     just clarify don't count, nor do cases production already auto-routes wrongly
+     (known gaps). Counts for (a) and (b) are in `reports/retrain.json`. Why: only
+     regressions on cases production handles confidently count; below-τ cases are
+     clarified live anyway, and near-ties there flip between retrains on noise (a good
+     retrain was once rejected on a 0.42 vs 0.42 tie). Rule (b) still catches a
+     challenger that turns "unsure" into "confidently wrong";
   4. passed → registered as `@challenger`, tagged with git commit, `dvc.lock` data hash,
      τ and the reference confidence; failed → nothing registered, and that run's
      labels move from `corrections.csv` to `data/feedback/rejected_<time>.csv`.
@@ -199,6 +296,21 @@ splits, models and feedback corrections live on the `ml-data` volume (`ML_STATE_
 Agent corrections only ever go to the train split (`split.py`), and the split is a stable
 hash of the text: adding feedback never moves rows between train and test, and unverified
 labels never grade a model. Both were real bugs found by the demo below.
+
+**Defence in layers, measured on the demo's 112 deliberately wrong labels**
+(`demo/feedback_bad.csv`, final model as `@production`):
+
+| layer | what it did |
+|---|---|
+| 1. screening (`retrain.screen_confidence` 0.9) | held **74 of 112** for review; 38 reached training |
+| 2. metric gate | test macro-F1 0.9199 vs 0.9263 (**−0.006**, inside the 0.01 tolerance), auto-route precision 0.965: **passed** |
+| 3. behaviour check | (a) 0 of 187 confident cases lost; (b) **8 of 33** cases production gets right or clarifies would now be auto-routed wrongly (*"please block my debit card"* and 7 variants → rag): **rejected** |
+| 4. shadow comparison (`promote.py`) | not reached; would compare on labelled live traffic before `@production` moves |
+
+The metric gate alone cannot tell this batch from a good one (CI ±0.012); screening and
+the behaviour check do the work. The good batch (`feedback_good.csv`) passes all layers:
+1 of 38 held, 0.9268 vs 0.9263, no behaviour regressions, and wins the shadow comparison
+0.909 vs 0.873.
 
 **Demo:** `demo/README.md` runs the whole loop against a real MLflow server: detect →
 retrain → shadow → promote → rollback, and a batch of wrong labels being rejected.
@@ -216,10 +328,10 @@ The router implements `docs/contracts.md` §2:
 ```python
 from router import RouterModel, predict  # ROUTER_STUB=1 -> keyword stub, same contract
 
-p = predict("Please block my debit card")  # RouterPrediction
+p = predict("Please block my card")  # RouterPrediction
 p.to_dict()
-# {"route": "slm", "confidence": 0.89,
-#  "scores": {"slm": 0.89, "rag": 0.04, "llm": 0.01, "vision": 0.0, "handoff": 0.06},
+# {"route": "slm", "confidence": 0.9605,
+#  "scores": {"slm": 0.9605, "rag": 0.0031, "llm": 0.0017, "vision": 0.0, "handoff": 0.0346},
 #  "model_version": "modelroute-router:v1"}
 ```
 
@@ -228,7 +340,8 @@ p.to_dict()
 - Deprecated aliases, kept for now: `Router` = `RouterModel`, `RouteScores` =
   `RouterPrediction`, `prediction.probs` = `prediction.scores`.
 - Threshold: `max(policy confidence_threshold, router.tau)`, proposed in
-  `docs/contracts.md` §7.5. Today τ = 0.65 and the policy says 0.70, so 0.70 applies.
+  `docs/contracts.md` §7.5. Today τ = 0.71 and the policy says 0.70, so 0.71 applies
+  (see "Final model and thresholds").
 - Model: `ROUTER_MODEL_URI=models:/modelroute-router@production` (MLflow, reachable on the
   internal network), or a local folder. `router.reload()` swaps it after a promotion.
 - Shadow: `RouterModel.load("models:/modelroute-router@challenger")`, log its route in
