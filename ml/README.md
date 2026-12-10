@@ -333,6 +333,14 @@ splits, models and feedback corrections live on the `ml-data` volume (`ML_STATE_
   shadow traffic and moves `@production` if the challenger wins (old one keeps
   `@previous`). `--rollback` puts `@previous` back and takes `@challenger` off the
   rolled-back version, so the next promote cannot bring it straight back.
+  The rule (params.yaml `promote`: ≥ `min_labelled` 100 labelled messages, challenger
+  accuracy ≥ production's) is kept as it is, but `promote.py` also reports a **paired
+  bootstrap 95% CI** of the accuracy difference and an exact McNemar p-value on the
+  messages only one model gets right. **100 shadow messages cannot show a significant
+  difference**: the demo's 0.700 vs 0.680 is 2 messages, CI [+0.000, +0.050], McNemar
+  p 0.5. For live use: `min_labelled` 300–500, and promote only when the CI's lower bound
+  is > 0 (commented production setting in `params.yaml: promote`; reported, not yet
+  enforced).
 
 Agent corrections only ever go to the train split (`split.py`), and the split is a stable
 hash of the text: adding feedback never moves rows between train and test, and unverified

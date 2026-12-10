@@ -173,6 +173,32 @@ def test_promote_decision():
     r = promote.compare(sh, min_labelled=100, min_gain=0.0)
     assert r["decision"] == "promote" and r["challenger_acc"] > r["production_acc"]
     assert promote.compare(sh.head(50), min_labelled=100, min_gain=0.0)["decision"] == "wait"
+    lo, hi = r["difference_ci95"]
+    assert lo <= r["difference"] <= hi
+
+
+def test_paired_bootstrap_ci():
+    import numpy as np
+    import promote
+
+    prod = np.array([True] * 68 + [False] * 32)
+    chal = prod.copy()
+    chal[68:70] = True  # 2 more right of 100: within noise
+    lo, hi = promote.paired_bootstrap_ci(prod, chal)
+    assert lo <= 0.02 <= hi and lo >= 0  # only gains, but tiny
+    # 10 messages only the challenger gets right, 8 only production: CI spans 0
+    prod2 = np.array([True] * 60 + [False] * 10 + [True] * 8 + [False] * 22)
+    chal2 = np.array([True] * 60 + [True] * 10 + [False] * 8 + [False] * 22)
+    lo2, hi2 = promote.paired_bootstrap_ci(prod2, chal2)
+    assert lo2 < 0 < hi2
+    assert promote.mcnemar_exact_p(2, 0) == 0.5  # the demo's split: chance
+    assert promote.mcnemar_exact_p(10, 8) > 0.5
+    assert promote.mcnemar_exact_p(30, 5) < 0.001
+    big_p = np.array([True] * 680 + [False] * 320)
+    big_c = big_p.copy()
+    big_c[680:780] = True  # +0.10 on 1,000 messages: clearly significant
+    assert promote.paired_bootstrap_ci(big_p, big_c)[0] > 0.05
+    assert promote.paired_bootstrap_ci(prod, chal) == promote.paired_bootstrap_ci(prod, chal)
 
 
 def test_gate_matches_quality_gate_script():
