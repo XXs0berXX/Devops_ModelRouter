@@ -1,0 +1,18 @@
+{
+  "model_version": "tfidf_char_lr-b64077029153-202612101457",
+  "macro_f1": 0.9092,
+  "production_macro_f1": null,
+  "auto_route_precision": 0.9247,
+  "tau": 0.51,
+  "coverage": 0.9564,
+  "accuracy": 0.9129,
+  "n_test": 597,
+  "per_route_f1": {
+    "handoff": 0.8941,
+    "llm": 0.9107,
+    "rag": 0.9158,
+    "slm": 0.916
+  },
+  "team_test_macro_f1": 0.6136,
+  "n_team_test": 100
+}

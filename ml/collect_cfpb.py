@@ -1,10 +1,13 @@
-"""Stage: complaint narratives from the public CFPB complaint database -> route "llm".
+"""Stage: complaint narratives from the CFPB complaint database -> route "llm".
 
-Preferred: download a CSV export once from
-  https://www.consumerfinance.gov/data-research/consumer-complaints/
-(filter: has narrative, product = checking/savings, credit/prepaid card, money transfer)
-and save it as ml/data/raw/cfpb_complaints.csv. Then this stage is fully offline.
-Fallback: the public search API (needs internet).
+Source: ml/data/raw/cfpb_complaints.csv, committed with the repo, built by
+scripts/extract_cfpb.py from the CFPB narratives archive (the search API and the live bulk
+file no longer publish narratives). Its "text" column is already shortened by shorten()
+below; a raw export with a narrative column is shortened here instead.
+
+DISABLED by default (data.cfpb_n: 0): adding 500 CFPB rows made the router send long or
+formal messages to llm and lowered the team test macro-F1 from 0.720 to 0.614 (see the
+README and reports/metrics_cfpb.json). Set cfpb_n > 0 to try again.
 
 Narratives are long and US-specific, while live chat messages are short. To stop the
 router from learning "long text = complaint", we keep only the first 1-3 sentences
@@ -19,19 +22,20 @@ import random
 import re
 
 import pandas as pd
-import requests
 from common import INTERIM, RAW, ensure_dirs, load_params, set_seed
 
-API = "https://www.consumerfinance.gov/data-research/consumer-complaints/search/api/v1/"
 PRODUCTS = [
     "Checking or savings account",
-    "Credit card or prepaid card",
+    "Credit card",
+    "Prepaid card",
+    "Credit card or prepaid card",  # name used before the CFPB split it in two
     "Money transfer, virtual currency, or money service",
 ]
-NARRATIVE_COLS = ["Consumer complaint narrative", "complaint_what_happened"]
+NARRATIVE_COLS = ["text", "Consumer complaint narrative", "complaint_what_happened"]
 
 
-def _from_csv() -> pd.Series | None:
+def _from_csv() -> tuple[pd.Series, bool] | None:
+    """(texts, already_short) from raw/cfpb_complaints.csv, or None if it is missing."""
     path = RAW / "cfpb_complaints.csv"
     if not path.exists():
         return None
@@ -39,30 +43,9 @@ def _from_csv() -> pd.Series | None:
     col = next(c for c in NARRATIVE_COLS if c in df.columns)
     if "Product" in df.columns:
         df = df[df["Product"].isin(PRODUCTS)]
-    return df[col].dropna()
-
-
-def _from_api(n: int) -> pd.Series:
-    texts = []
-    for product in PRODUCTS:
-        r = requests.get(
-            API,
-            params={
-                "has_narrative": "true",
-                "product": product,
-                "size": n,
-                "format": "json",
-                "no_aggs": "true",
-            },
-            timeout=60,
-        )
-        r.raise_for_status()
-        hits = r.json()
-        hits = hits.get("hits", {}).get("hits", hits) if isinstance(hits, dict) else hits
-        texts += [h["_source"].get("complaint_what_happened", "") for h in hits]
-    s = pd.Series(texts)
-    s.to_frame("complaint_what_happened").to_csv(RAW / "cfpb_complaints.csv", index=False)
-    return s
+    if "Sub-product" in df.columns:
+        df = df[df["Sub-product"] != "Virtual currency"]
+    return df[col].dropna(), col == "text"
 
 
 def shorten(text: str, rng: random.Random, max_chars: int) -> str:
@@ -79,7 +62,7 @@ def main(argv=None) -> None:
     ap.add_argument(
         "--allow-fail",
         action="store_true",
-        help="write an empty file instead of failing when the API is unreachable",
+        help="write an empty file instead of failing when raw/cfpb_complaints.csv is missing",
     )
     args = ap.parse_args(argv)
     ensure_dirs()
@@ -88,20 +71,24 @@ def main(argv=None) -> None:
     set_seed(params["seed"])
     rng = random.Random(params["seed"])
 
-    texts = _from_csv()
-    if texts is None:
-        print("no raw/cfpb_complaints.csv, using the CFPB API")
-        try:
-            texts = _from_api(p["cfpb_n"])
-        except (requests.RequestException, KeyError, ValueError) as e:
-            if not args.allow_fail:
-                raise
-            print(f"WARNING: CFPB API failed ({e}); continuing without CFPB complaints")
-            texts = pd.Series([], dtype=str)
+    n = int(p.get("cfpb_n") or 0)
+    found = _from_csv() if n > 0 else None
+    if n <= 0:
+        print("CFPB disabled (data.cfpb_n is 0)")
+        texts, already_short = pd.Series([], dtype=str), True
+    elif found is None:
+        msg = f"no {RAW / 'cfpb_complaints.csv'} (build it with scripts/extract_cfpb.py)"
+        if not args.allow_fail:
+            raise SystemExit(msg)
+        print(f"WARNING: {msg}; continuing without CFPB complaints")
+        texts, already_short = pd.Series([], dtype=str), True
+    else:
+        texts, already_short = found
 
     texts = texts.drop_duplicates().sample(frac=1, random_state=params["seed"])
-    short = [shorten(t, rng, p["max_chars"]) for t in texts]
-    short = [t for t in short if len(t) >= 20][: p["cfpb_n"]]
+    if not already_short:
+        texts = [shorten(t, rng, p["max_chars"]) for t in texts]
+    short = [t for t in texts if len(t) >= 20][:n]
     df = pd.DataFrame({"text": short, "route": "llm", "source": "cfpb", "intent": "complaint"})
     df.to_csv(INTERIM / "cfpb.csv", index=False)
     print(f"wrote {len(df)} complaint rows")

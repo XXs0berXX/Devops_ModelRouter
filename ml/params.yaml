@@ -4,7 +4,7 @@ data:
   banking77_url_train: https://raw.githubusercontent.com/PolyAI-LDN/task-specific-datasets/master/banking_data/train.csv
   banking77_url_test: https://raw.githubusercontent.com/PolyAI-LDN/task-specific-datasets/master/banking_data/test.csv
   banking77_per_intent: 40   # 77 x 40 = 3,080 rows, plan target is 3-4k in total; null = all 13k
-  cfpb_n: 500          # complaint narratives to keep
+  cfpb_n: 0            # CFPB complaints to use; 0 = disabled (hurt the team test set, see README)
   rag_n: 200           # template RAG questions
   handoff_n: 200       # unclear / abusive / "talk to a human"
   min_chars: 1         # handoff has real one-word messages like "hi" and "?"

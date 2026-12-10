@@ -7,8 +7,8 @@ stages:
     outs: [data/interim/banking77.csv]
 
   collect_cfpb:
-    cmd: python collect_cfpb.py --allow-fail   # CFPB API no longer serves narratives
-    deps: [collect_cfpb.py]
+    cmd: python collect_cfpb.py
+    deps: [collect_cfpb.py, data/raw/cfpb_complaints.csv]
     params: [seed, data.cfpb_n, data.max_chars]
     outs: [data/interim/cfpb.csv]
 

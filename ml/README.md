@@ -10,7 +10,7 @@ vision backend by input type. The router only returns probabilities; the gateway
 ```bash
 pip install -r ml/requirements.txt -r ml/requirements-extra.txt
 cd ml
-python collect_banking77.py && python collect_cfpb.py --allow-fail && python gen_rag_questions.py \
+python collect_banking77.py && python collect_cfpb.py && python gen_rag_questions.py \
   && python gen_handoff.py && python label.py && python validate.py && python split.py
 python train.py                 # deployable candidates; runs go to ./mlruns
 python train.py --only embed_lr tfidf_lgbm   # experiments for the comparison
@@ -36,9 +36,23 @@ With DVC: `dvc init --subdir` once, then `dvc repro` runs all of the above.
 **Team test set:** everyone adds 20 messages to `data/team/test_messages.csv`
 (`text,route,author`). Never trained on. Delete the 4 example rows once real ones are in.
 
-**CFPB:** to stop depending on the API, download a CSV once from the CFPB complaint
-database (with narratives; products: checking/savings, credit/prepaid card, money
-transfer) to `data/raw/cfpb_complaints.csv`.
+**CFPB (disabled, `data.cfpb_n: 0`):** the CFPB search API and live bulk file no longer
+publish complaint narratives; they are only in the CFPB's
+[narratives archive](https://www.consumerfinance.gov/foia-requests/foia-electronic-reading-room/cfpb-consumer-complaint-database-narratives-archive/).
+`data/raw/cfpb_complaints.csv` (committed, 0.6 MB) holds 1,982 narratives from
+`CCDB_Export_19_June_2026.zip` (checking/savings, credit and prepaid card, money transfer),
+already shortened; `scripts/extract_cfpb.py` rebuilds it from the zip.
+
+*Negative result:* adding 500 of them made the router worse on the team test set, so they
+are off. The router learned "long or formal = complaint" and sent many `slm`, `rag` and
+`handoff` messages to `llm`. The test split looked better only because it then contained
+CFPB rows too, which are easy to recognise.
+
+| | without CFPB (`reports/metrics_baseline.json`) | with 500 CFPB rows (`reports/metrics_cfpb.json`) |
+|---|---|---|
+| team test macro-F1 | 0.720 | 0.614 |
+| team test llm F1 (precision / recall) | 0.772 (0.69 / 0.88) | 0.640 (0.48 / 0.96) |
+| test split macro-F1 | 0.899 | 0.909 |
 
 **τ:** the lowest threshold ≥ `train.min_tau` (0.50) where messages with confidence ≥ τ
 are routed correctly ≥ 95% of the time on val. Saved in `models/router/meta.json` and as

@@ -20,7 +20,8 @@ build/
 *.key
 
 # Data & models (tracked by DVC, not git)
-/ml/data/raw/
+/ml/data/raw/*
+!/ml/data/raw/cfpb_complaints.csv
 /ml/data/processed/
 /ml/models/
 mlruns/

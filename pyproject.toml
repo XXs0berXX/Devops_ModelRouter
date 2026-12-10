@@ -21,6 +21,7 @@ ignore = ["S101"]  # assert is fine in tests
 "corebank/app/seed.py" = ["S311"]  # synthetic data, not crypto
 "ml/gen_*.py" = ["S311"]          # synthetic data, not crypto
 "ml/collect_cfpb.py" = ["S311"]    # seeded sampling, not crypto
+"ml/scripts/extract_cfpb.py" = ["S311"]  # seeded sampling, not crypto
 
 [tool.pytest.ini_options]
 addopts = "-ra -q"
