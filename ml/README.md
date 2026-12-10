@@ -202,8 +202,11 @@ labels never grade a model. Both were real bugs found by the demo below.
 **Demo:** `demo/README.md` runs the whole loop against a real MLflow server: detect →
 retrain → shadow → promote → rollback, and a batch of wrong labels being rejected.
 
-The SQL in `feedback_io.py` assumes `audit_log` (with a `confidence` column),
-`feedback` and `shadow_predictions` tables; change it there if the gateway's schema differs.
+What the loop needs from the gateway is proposed in `docs/contracts.md` §7 (for Zarmeen to
+review): `audit_log`, `feedback` and `shadow_predictions` keyed by `message_id`, a
+`corrected_route` on `/v1/feedback`, shadow mode, model reload, the threshold rule and the
+router metrics. `feedback_io.py` uses exactly those names (`tests/test_feedback_io.py`
+runs its SQL against that schema).
 
 ## For the gateway (Zarmeen)
 
@@ -223,6 +226,8 @@ p.to_dict()
   to `vision` by the gateway's `has_image` hard rule, never by the text model.
 - Deprecated aliases, kept for now: `Router` = `RouterModel`, `RouteScores` =
   `RouterPrediction`, `prediction.probs` = `prediction.scores`.
+- Threshold: `max(policy confidence_threshold, router.tau)`, proposed in
+  `docs/contracts.md` §7.5. Today τ = 0.65 and the policy says 0.70, so 0.70 applies.
 - Model: `ROUTER_MODEL_URI=models:/modelroute-router@production` (MLflow, reachable on the
   internal network), or a local folder. `router.reload()` swaps it after a promotion.
 - Shadow: `RouterModel.load("models:/modelroute-router@challenger")`, log its route in

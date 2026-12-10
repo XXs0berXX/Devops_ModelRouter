@@ -136,6 +136,7 @@ def test_router_predict_contract(tmp_path):
         "scores": s.scores,
         "model_version": "test-v1",
     }
+    assert r.tau == 0.6  # from meta.json; MLflow versions carry it as the "tau" tag
     # deprecated aliases still work
     assert Router is RouterModel and RouteScores is RouterPrediction and s.probs == s.scores
 

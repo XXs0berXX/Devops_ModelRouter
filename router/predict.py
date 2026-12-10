@@ -67,6 +67,13 @@ class RouterModel:
         self.meta = meta or {}
         self.classes = [str(c) for c in model.classes_]
 
+    @property
+    def tau(self) -> float | None:
+        """The model's auto-route threshold (meta.json, or the MLflow version tag "tau").
+        The gateway uses max(policy confidence_threshold, tau): docs/contracts.md §7."""
+        t = self.meta.get("tau")
+        return float(t) if t not in (None, "") else None
+
     # ---- loading
     @classmethod
     def load(cls, uri: str | None = None) -> RouterModel:

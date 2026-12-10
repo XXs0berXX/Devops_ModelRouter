@@ -1,8 +1,10 @@
 """Reading feedback and shadow logs from Postgres (or a CSV export), and
 masking PII before any customer text is stored in the training data.
 
-The table and column names are a proposal for docs/contracts.md. If Zarmeen's
-tables differ, change the two queries below and nothing else.
+Table and column names follow docs/contracts.md §7 ("proposed by Rejaa, for Zarmeen to
+review"): rows are keyed by the gateway's message_id (the id /v1/feedback already uses),
+and feedback.rating ('up'/'down') is read as "thumbs" here. If the agreed schema
+changes, change the three queries below and nothing else.
 """
 
 from __future__ import annotations
@@ -15,13 +17,13 @@ import pandas as pd
 # -> text, predicted_route, corrected_route (agent correction or null), thumbs ('up'/'down'/null)
 FEEDBACK_SQL = """
 SELECT a.message_text AS text, a.route AS predicted_route,
-       f.corrected_route, f.thumbs, f.created_at
-FROM audit_log a JOIN feedback f ON f.request_id = a.request_id
+       f.corrected_route, f.rating AS thumbs, f.created_at
+FROM audit_log a JOIN feedback f ON f.message_id = a.message_id
 WHERE f.created_at > :since
 """
 
 # -> created_at, predicted_route, confidence: recent live traffic, for drift (detect.py).
-# Assumes audit_log stores the router's top probability in a "confidence" column.
+# audit_log.confidence = the router's top probability for the message.
 TRAFFIC_SQL = """
 SELECT a.created_at, a.route AS predicted_route, a.confidence
 FROM audit_log a
@@ -33,10 +35,10 @@ LIMIT :limit
 # -> text, production_route, challenger_route, label (agent correction or thumbs-up route)
 SHADOW_SQL = """
 SELECT a.message_text AS text, a.route AS production_route, s.challenger_route,
-       COALESCE(f.corrected_route, CASE WHEN f.thumbs = 'up' THEN a.route END) AS label
+       COALESCE(f.corrected_route, CASE WHEN f.rating = 'up' THEN a.route END) AS label
 FROM shadow_predictions s
-JOIN audit_log a ON a.request_id = s.request_id
-LEFT JOIN feedback f ON f.request_id = s.request_id
+JOIN audit_log a ON a.message_id = s.message_id
+LEFT JOIN feedback f ON f.message_id = s.message_id
 WHERE s.challenger_version = :version
 """
 
