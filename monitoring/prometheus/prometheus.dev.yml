@@ -1,0 +1,15 @@
+# Laptop only: prometheus.yml plus the fake traffic exporter (monitoring/fake_traffic/).
+# Never used on the VM, where fake numbers would mix with real traffic.
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  - job_name: gateway
+    static_configs: [{ targets: ["gateway:8000"] }]
+  - job_name: corebank
+    static_configs: [{ targets: ["corebank:8100"] }]
+  - job_name: prometheus
+    static_configs: [{ targets: ["localhost:9090"] }]
+  - job_name: fake-traffic
+    static_configs: [{ targets: ["fake-traffic:9200"] }]

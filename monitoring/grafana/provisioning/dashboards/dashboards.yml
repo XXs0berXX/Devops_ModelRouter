@@ -1,0 +1,13 @@
+# Loads every dashboard JSON in /var/lib/grafana/dashboards (monitoring/grafana/dashboards/
+# mounted read-only). Edits made in the Grafana UI are not saved: change the JSON instead.
+apiVersion: 1
+
+providers:
+  - name: modelroute
+    folder: ModelRoute
+    type: file
+    disableDeletion: true
+    allowUiUpdates: false
+    options:
+      path: /var/lib/grafana/dashboards
+      foldersFromFilesStructure: false
