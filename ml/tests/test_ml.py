@@ -99,7 +99,7 @@ def test_router_predict_contract(tmp_path):
     from sklearn.linear_model import LogisticRegression
     from sklearn.pipeline import Pipeline
 
-    from router.predict import Router, RouteScores
+    from router.predict import LABELS, Router, RouterModel, RouterPrediction, RouteScores
 
     X = [
         "block my card",
@@ -121,19 +121,41 @@ def test_router_predict_contract(tmp_path):
     joblib.dump(pipe, tmp_path / "model.joblib")
     (tmp_path / "meta.json").write_text('{"version": "test-v1", "tau": 0.6}')
 
-    r = Router.load(str(tmp_path))
+    r = RouterModel.load(str(tmp_path))
     s = r.predict("please block my card")
-    assert isinstance(s, RouteScores)
+    assert isinstance(s, RouterPrediction)
     assert s.route in ROUTES and s.model_version == "test-v1"
-    assert set(s.probs) == set(ROUTES) and sum(s.probs.values()) == pytest.approx(1, abs=1e-3)
-    assert s.confidence == max(s.probs.values())
+    # docs/contracts.md §2: scores carries all five labels, in contract order; vision = 0.0
+    assert LABELS == ("slm", "rag", "llm", "vision", "handoff")
+    assert tuple(s.scores) == LABELS and s.scores["vision"] == 0.0
+    assert sum(s.scores.values()) == pytest.approx(1, abs=1e-3)
+    assert s.confidence == max(s.scores.values())
+    assert s.to_dict() == {
+        "route": s.route,
+        "confidence": s.confidence,
+        "scores": s.scores,
+        "model_version": "test-v1",
+    }
+    # deprecated aliases still work
+    assert Router is RouterModel and RouteScores is RouterPrediction and s.probs == s.scores
 
 
 def test_stub_has_same_signature():
+    from router.predict import LABELS, RouterPrediction
     from router.stub import predict
 
     s = predict("Let me talk to a real person")
-    assert s.route == "handoff" and set(s.probs) == set(ROUTES)
+    assert isinstance(s, RouterPrediction)
+    assert s.route == "handoff" and tuple(s.scores) == LABELS and s.scores["vision"] == 0.0
+    assert sum(s.scores.values()) == pytest.approx(1)
+    assert predict("hmm").route == "handoff"  # nothing matched: low-confidence handoff
+
+
+def test_package_exports_contract_names():
+    import router
+
+    for name in ("RouterModel", "RouterPrediction", "LABELS", "predict", "reload"):
+        assert name in router.__all__ and hasattr(router, name)
 
 
 def test_promote_decision():

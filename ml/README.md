@@ -207,16 +207,25 @@ The SQL in `feedback_io.py` assumes `audit_log` (with a `confidence` column),
 
 ## For the gateway (Zarmeen)
 
-```python
-from router import predict  # ROUTER_STUB=1 -> keyword stub, same signature
+The router implements `docs/contracts.md` §2:
 
-s = predict("Please block my debit card")
-s.route, s.confidence, s.probs, s.model_version
+```python
+from router import RouterModel, predict  # ROUTER_STUB=1 -> keyword stub, same contract
+
+p = predict("Please block my debit card")  # RouterPrediction
+p.to_dict()
+# {"route": "slm", "confidence": 0.89,
+#  "scores": {"slm": 0.89, "rag": 0.04, "llm": 0.01, "vision": 0.0, "handoff": 0.06},
+#  "model_version": "modelroute-router:v1"}
 ```
 
+- `scores` always has all five labels in contract order. `vision` is always 0.0: photos go
+  to `vision` by the gateway's `has_image` hard rule, never by the text model.
+- Deprecated aliases, kept for now: `Router` = `RouterModel`, `RouteScores` =
+  `RouterPrediction`, `prediction.probs` = `prediction.scores`.
 - Model: `ROUTER_MODEL_URI=models:/modelroute-router@production` (MLflow, reachable on the
   internal network), or a local folder. `router.reload()` swaps it after a promotion.
-- Shadow: `Router.load("models:/modelroute-router@challenger")`, log its route in
+- Shadow: `RouterModel.load("models:/modelroute-router@challenger")`, log its route in
   `shadow_predictions` with `challenger_version` = its `model_version`.
 - Install `router/requirements.txt` in the gateway image. The gateway's Docker build
   context is `gateway/` today, so it cannot see `router/`; build from the repo root or

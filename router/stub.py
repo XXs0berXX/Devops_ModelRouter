@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import re
 
-from .predict import RouteScores
+from .predict import RouterPrediction, full_scores
 
 RULES = [
     ("handoff", r"\b(human|real person|agent|manager|representative|lawyer|fraud|hacked)\b"),
@@ -22,11 +22,12 @@ RULES = [
 ]
 
 
-def predict(text: str) -> RouteScores:
-    t = text.lower()
+def predict(message: str) -> RouterPrediction:
+    """Same contract as router.predict (docs/contracts.md §2); vision is always 0.0."""
+    t = message.lower()
     for route, pattern in RULES:
         if re.search(pattern, t):
-            probs = {r: (0.85 if r == route else 0.05) for r, _ in RULES}
-            return RouteScores(route, 0.85, probs, "stub-keywords")
-    probs = {r: 0.25 for r, _ in RULES}
-    return RouteScores("handoff", 0.25, probs, "stub-keywords")
+            scores = {r: (0.85 if r == route else 0.05) for r, _ in RULES}
+            return RouterPrediction(route, 0.85, full_scores(scores), "stub-keywords")
+    scores = {r: 0.25 for r, _ in RULES}
+    return RouterPrediction("handoff", 0.25, full_scores(scores), "stub-keywords")
