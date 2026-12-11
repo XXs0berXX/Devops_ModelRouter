@@ -55,6 +55,19 @@ def test_chat_fills_every_contract_field():
     assert "35202" not in (row.message_text or "")  # audit stores masked text only
 
 
+def test_rag_replies_cite_real_bank_documents():
+    gw = MockGateway()
+    islamic = gw.chat("Fees for an Islamic account", "C0001")
+    assert [c.source for c in islamic.citations] == ["islamic-banking.md"]
+    assert "[1]" in islamic.reply
+    fees = gw.chat("what are the ATM charges", "C0001")
+    assert [c.id for c in fees.citations] == [1, 2]
+    assert "[1][2]" in fees.reply
+    terms = gw.chat("show me the terms", "C0001")
+    assert terms.citations[0].source == "account-terms.md"
+    assert gw.chat("what is my balance", "C0001").citations == ()
+
+
 def test_chat_refuses_oversized_photo():
     with pytest.raises(GatewayError):
         MockGateway().chat("photo", None, image=b"x" * (4 * 1024 * 1024 + 1))

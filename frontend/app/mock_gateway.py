@@ -19,6 +19,7 @@ from .gateway import check_image, feedback_body
 from .models import (
     AuditRow,
     ChatResponse,
+    Citation,
     Decision,
     Handoff,
     ModelVersion,
@@ -49,11 +50,67 @@ BACKENDS: dict[str, tuple[str | None, str | None]] = {
 
 REPLIES = {
     "slm": "I can help with that on your account. (mock reply from the on-prem model)",
-    "rag": "Here is what our product terms say. (mock reply with bank documents)",
+    "rag": "Here is what our product terms say [1]. (mock reply with bank documents)",
     "llm": "I'm sorry this happened. I've noted the details for review. (mock cloud reply)",
     "vision": "Thanks, I've read the document in your photo. (mock vision reply)",
     "handoff": "I'm passing you to one of our agents, who will reply here shortly.",
 }
+
+# Citations shaped like backends/rag.py's, with real titles and sections from rag/docs,
+# so the laptop demo looks like the live system. (keyword, [(source, title, section,
+# snippet)]). First match wins; the empty pattern last always matches.
+_RAG_SOURCES: list[tuple[str, list[tuple[str, str, str, str]]]] = [
+    (
+        "islamic",
+        [
+            (
+                "islamic-banking.md",
+                "Rahbar Islamic - Islamic Banking Products",
+                "Rahbar Islamic Savings Account (Mudarabah)",
+                "A Mudarabah-based account: profit is not fixed in advance and is paid monthly.",
+            )
+        ],
+    ),
+    (
+        "fee|charge",
+        [
+            (
+                "schedule-of-charges.md",
+                "Rahbar Bank Schedule of Charges",
+                "Account maintenance",
+                "Rahbar Savings Account: free if the average monthly balance is PKR 50,000 "
+                "or more; otherwise PKR 100 per month.",
+            ),
+            (
+                "schedule-of-charges.md",
+                "Rahbar Bank Schedule of Charges",
+                "ATM charges",
+                "Cash withdrawal at a Rahbar Bank ATM: free.",
+            ),
+        ],
+    ),
+    (
+        "",
+        [
+            (
+                "account-terms.md",
+                "Rahbar Bank Deposit Accounts - Key Terms",
+                "Rahbar Savings Account",
+                "A profit-bearing conventional savings account.",
+            )
+        ],
+    ),
+]
+
+
+def rag_citations(message: str) -> tuple[Citation, ...]:
+    text = message.lower()
+    docs = next(d for pattern, d in _RAG_SOURCES if re.search(pattern, text))
+    return tuple(
+        Citation(id=i, source=src, title=title, section=sec, snippet=snip)
+        for i, (src, title, sec, snip) in enumerate(docs, 1)
+    )
+
 
 # Rough PII patterns so the mock audit log never holds raw identifiers. The real
 # masking layer is the gateway's (Zarmeen); this is only good enough for fake data.
@@ -125,7 +182,11 @@ class MockGateway:
         started = time.perf_counter()
         route, confidence, reason = route_message(message, image is not None)
         backend, model = BACKENDS[route]
-        reply, action = REPLIES[route], None
+        reply, action, citations = REPLIES[route], None, ()
+        if route == "rag":
+            citations = rag_citations(message)
+            if len(citations) > 1:
+                reply = reply.replace("[1]", "[1][2]")
         if route == "slm" and customer_id and BLOCK_CARD.search(message):
             reply, action = self._block_card(customer_id)
         latency_ms = round((time.perf_counter() - started) * 1000)  # measured, not made up
@@ -165,6 +226,7 @@ class MockGateway:
             decision=decision,
             message_id=message_id,
             action=action,
+            citations=citations,
         )
 
     def _block_card(self, customer_id: str) -> tuple[str, OtpAction | None]:

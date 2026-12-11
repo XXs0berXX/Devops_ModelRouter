@@ -5,7 +5,7 @@
 
 | Page | URL | For |
 |---|---|---|
-| `views/chat.py` | `/` | Customers: chat, photo upload, OTP confirmation, feedback |
+| `views/chat.py` | `/` | Customers: chat, photo upload, OTP confirmation, bank-document sources, feedback |
 | `views/agent_console.py` | `/agent` | Agents: handoff queue, correct the route and resolve |
 | `views/admin.py` | `/admin` | Admins: audit log (filters, CSV), policy and threshold, router models |
 

@@ -14,7 +14,7 @@ from typing import Any
 
 import streamlit as st
 
-from .models import ChatResponse
+from .models import ChatResponse, Citation
 from .ui import PKT
 
 # Small stroke icons (24x24), drawn in the current text colour. No emoji anywhere.
@@ -156,6 +156,30 @@ def decision_html(resp: ChatResponse, source: str) -> str:
     return f'<dl class="why">{cells}</dl><p class="why-src">{html.escape(source)}</p>'
 
 
+def _doc_name(c: Citation) -> str:
+    name = c.title or c.source or ""
+    return name.removeprefix("Rahbar Bank ").strip() or name
+
+
+def sources_html(citations: tuple[Citation, ...]) -> str:
+    """Numbered sources under a rag reply; each [n] matches a marker in the reply text.
+
+    Everything comes from the gateway, so all of it is escaped. No citations, no block.
+    """
+    if not citations:
+        return ""
+    rows = []
+    for c in citations:
+        num = f'<span class="src-n">{c.id}</span>' if c.id is not None else ""
+        sec = f'<span class="src-sec">· {html.escape(c.section)}</span>' if c.section else ""
+        tip = f' title="{html.escape(c.snippet)}"' if c.snippet else ""
+        rows.append(
+            f'<li class="src-row"{tip}>{num}'
+            f'<span class="src-doc">{html.escape(_doc_name(c))}</span>{sec}</li>'
+        )
+    return f'<div class="src"><span class="src-label">Sources</span><ol>{"".join(rows)}</ol></div>'
+
+
 # ---------------------------------------------------------------- Streamlit parts
 def split_prompt(value: Any) -> tuple[str, bytes | None] | None:
     """Text and optional photo from st.chat_input (or a plain string from a suggestion)."""
@@ -206,6 +230,8 @@ def bot_message(
         return
     with st.container(key=f"msg-bot-{i}"):
         st.markdown(resp.reply)
+        if resp.citations:
+            st.html(sources_html(resp.citations))
         if resp.action is not None and resp.action.status == "otp_required":
             otp_box(i, entry, actions)
         st.html(route_trail_html(resp, threshold, animate))
