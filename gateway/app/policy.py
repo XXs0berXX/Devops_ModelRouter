@@ -44,6 +44,17 @@ class Policy:
     def threshold(self) -> float:
         return float(self._data.get("confidence_threshold", 0.7))
 
+    def effective_threshold(self, model_tau: float | None = None) -> float:
+        """max(policy threshold, model tau) — contracts §7.5.
+
+        The policy can only make routing stricter than the model's own tau, never
+        looser: the bank's floor and the model's measured threshold both have to be
+        met before a message is auto-routed.
+        """
+        if model_tau is None:
+            return self.threshold
+        return max(self.threshold, float(model_tau))
+
     def _route_cfg(self, route: str) -> dict:
         return self._data.get("routes", {}).get(route, {})
 
@@ -53,9 +64,12 @@ class Policy:
     def requires_masking(self, route: str) -> bool:
         return bool(self._route_cfg(route).get("require_masking", False))
 
-    def decide(self, req: ChatRequest, prediction: dict) -> Decision:
+    def decide(
+        self, req: ChatRequest, prediction: dict, model_tau: float | None = None
+    ) -> Decision:
         self._maybe_reload()
         version = self.version
+        threshold = self.effective_threshold(model_tau)
         router_version = prediction.get("model_version", "unknown")
 
         # Hard rule 1: a photo always goes to the on-prem vision model.
@@ -70,11 +84,11 @@ class Policy:
 
         # Hard rule 2: not confident enough means a human takes it.
         confidence = float(prediction["confidence"])
-        if confidence < self.threshold:
+        if confidence < threshold:
             return Decision(
                 route="handoff",
                 confidence=confidence,
-                reason=f"low_confidence<{self.threshold}",
+                reason=f"low_confidence<{threshold:.2f}",
                 policy_version=version,
                 router_version=router_version,
             )

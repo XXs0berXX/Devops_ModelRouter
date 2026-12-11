@@ -4,3 +4,10 @@ httpx==0.29.0
 pydantic==2.14.4
 prometheus-client==0.26.0
 pyyaml==6.0.4
+# PII masking (app/masking.py): nothing raw about a customer reaches the cloud.
+presidio-analyzer==2.2.366
+# spaCy NER model for names, pinned to the SMALL model on purpose: Presidio's
+# default configuration downloads en_core_web_lg (400 MB) the first time an
+# AnalyzerEngine is built, which does not fit the gateway's 1 GB limit and cannot
+# happen at all in a read-only container with no internet.
+en_core_web_sm @ https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl

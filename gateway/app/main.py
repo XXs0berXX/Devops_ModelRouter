@@ -6,7 +6,7 @@ import httpx
 from fastapi import FastAPI, Response
 from prometheus_client import CONTENT_TYPE_LATEST, Counter, generate_latest
 
-from app.pipeline import handle, policy, router_predict
+from app.pipeline import handle, model_tau, policy, router_predict
 from app.schemas import ChatRequest
 
 VERSION = os.getenv("APP_VERSION", "dev")
@@ -47,7 +47,9 @@ def metrics() -> Response:
 
 @app.post("/v1/route/explain")
 def explain(req: ChatRequest) -> dict:
-    return policy.decide(req, router_predict(req.message).to_dict()).model_dump()
+    """Routing + policy, no model call. The debug and demo endpoint."""
+    prediction = router_predict(req.message).to_dict()
+    return policy.decide(req, prediction, model_tau=model_tau).model_dump()
 
 
 @app.post("/v1/chat")

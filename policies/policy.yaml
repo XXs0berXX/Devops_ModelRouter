@@ -11,3 +11,11 @@ routes:
   vision:  { allow_cloud: false }
   llm:     { allow_cloud: true, require_masking: true }
   handoff: { allow_cloud: false }
+
+# Rules the router cannot override, in the order the gateway applies them
+# (gateway/app/policy.py and gateway/app/pipeline.py). Listed here so an auditor
+# reads one file, not the code.
+hard_rules:
+  - { if: image_present,  then: vision }   # a photo never leaves the bank
+  - { if: low_confidence, then: handoff }  # below max(confidence_threshold, model tau)
+  - { if: masking_failed, then: handoff }  # unproven masking is never sent to the cloud
