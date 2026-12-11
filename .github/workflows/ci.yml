@@ -86,7 +86,7 @@ jobs:
           # Tests: python projects with tests/.
           images=$( (git ls-files '*/Dockerfile' | xargs -n1 dirname | grep -v /;
                      echo deploy/egress-proxy) | sort -u | jq -R . | jq -sc .)
-          test_dirs=$(for d in corebank gateway router backends; do
+          test_dirs=$(for d in corebank gateway router backends frontend; do
                         [ -d "$d/tests" ] && echo "$d"; done | jq -R . | jq -sc .)
           echo "images=$images" >> "$GITHUB_OUTPUT"
           echo "test_dirs=$test_dirs" >> "$GITHUB_OUTPUT"
