@@ -29,7 +29,8 @@ Response `200`:
   "route": "slm",
   "confidence": 0.91,
   "message_id": "m-456",
-  "decision": { "reason": "intent=card_block", "masked": false, "latency_ms": 420,
+  "decision": { "route": "slm", "confidence": 0.91, "reason": "intent=card_block",
+                "masked": false, "pii_entities": {}, "latency_ms": 420,
                 "backend": "slm", "model": "qwen2.5:3b",
                 "router_version": "router-v1", "policy_version": 1 },
   "action": { "status": "otp_required", "challenge_id": "ch-789",
@@ -40,7 +41,15 @@ Response `200`:
 reads them. `decision` is the audit/explanation detail and must appear on every
 response. Ammara renders it as the "why this route" card.
 - `message_id` — made by the gateway, one per message, on every response. It is the
-  id `/v1/feedback` sends back and the `audit_log` key (§7.1, Rejaa's PR #7).
+  id `/v1/feedback` sends back and the `audit_log` key (§7.1).
+- `decision.pii_entities` — how many values of each type were masked before the
+  model call, e.g. `{"PERSON": 1, "CNIC": 1}`. Counts only, never the values. Empty
+  on a route that is not masked.
+- `decision.route` and `decision.confidence` repeat the top-level fields. They are
+  there because `decision` is also the whole body of `/v1/route/explain`, which has
+  no top level to read them from.
+- `decision.masked` means the text sent to the model was masked. The copy stored in
+  `audit_log` is masked on every route regardless (§7.1).
 - `action` — optional, `null` when the reply needs nothing more from the customer.
   When corebank answers an action (card block/unblock, transfer, address change) with
   `202 OTPRequired`, the gateway copies `challenge_id`, `sent_to` and `expires_at` here.
@@ -74,7 +83,7 @@ The §7 references are to the router-loop section in Rejaa's PR #7.
   `corrected_route` yet, oldest first:
   ```json
   [{ "message_id": "m-456", "session_id": "s-123", "customer_id": "C0001",
-     "message_text": "I want to talk to a [PERSON] about my account",
+     "message_text": "I want to talk to a <PERSON_1> about my account",
      "reason": "low_confidence", "confidence": 0.41, "created_at": "2026-12-10T12:00:00Z" }]
   ```
   An agent resolves one with `POST /v1/feedback` and a `corrected_route` (§7.2). There is
@@ -122,8 +131,17 @@ class Backend:
 ```
 `BackendResponse`:
 ```json
-{ "text": "...", "citations": [], "tokens_in": 120, "tokens_out": 45, "model": "qwen2.5:3b" }
+{ "text": "...", "citations": [], "tokens_in": 120, "tokens_out": 45,
+  "model": "qwen2.5:3b",
+  "action": null, "data": {}, "reason": "intent=card_block" }
 ```
+The last three are optional and default to `null`/`{}`/`null`:
+- `action` — set when corebank answered `202 otp_required`. Same shape as
+  `ChatResponse.action` (§1): `status`, `challenge_id`, `sent_to`, `expires_at`.
+  `demo_code` is never included.
+- `data` — structured output for the gateway and the audit trail: the vision
+  fields, or the llm triage JSON. Never shown to the customer as it is.
+- `reason` — short machine reason, copied into `decision.reason` when present.
 `citations` is filled by the `rag` backend only, one item per document section the
 answer cites, shaped as in §1 (`backends/rag.py`). The gateway passes it through.
 The `llm` adapter reads the base URL from `LLM_BASE_URL` (OpenAI-compatible),
@@ -134,14 +152,19 @@ never a hard-coded host — the red-team test relies on this.
 version: 1
 confidence_threshold: 0.70
 routes:
-  slm:    { allow_cloud: false }
-  rag:    { allow_cloud: false }
-  vision: { allow_cloud: false }
-  llm:    { allow_cloud: true, require_masking: true }
+  slm:     { allow_cloud: false }
+  rag:     { allow_cloud: false }
+  vision:  { allow_cloud: false }
+  llm:     { allow_cloud: true, require_masking: true }
+  handoff: { allow_cloud: false }
 hard_rules:
-  - { if: image_present,  then: vision }
-  - { if: masking_failed, then: handoff }
+  - { if: image_present,  then: vision }   # a photo never leaves the bank
+  - { if: low_confidence, then: handoff }  # below max(confidence_threshold, model tau)
+  - { if: masking_failed, then: handoff }  # unproven masking is never sent to the cloud
 ```
+The gateway reloads this file when it changes, so a rule can be changed without a
+restart. `require_masking` is what the masking step keys off: adding a second cloud
+route is an edit here, not a code change.
 
 ## 5. Metrics (names Ammara's dashboards use)
 ```
@@ -154,12 +177,16 @@ modelroute_handoffs_total{reason}
 modelroute_feedback_total{rating}
 modelroute_llm_tokens_total{provider,direction}
 ```
-Note: the placeholder currently emits `modelroute_requests_total{route}` with no
-`outcome` label. Adding `outcome` is fine — just tell Ammara so her panels match.
+`modelroute_requests_total` carries both `route` and `outcome`. (The placeholder
+emitted `route` alone; `outcome` was added with the real gateway.)
 
 Label values:
 - `outcome` (requests): `ok` (answered), `error` (the gateway or a backend failed),
   `blocked` (policy or the leak check stopped it). The error-spike alert uses `error`.
+  A handoff the policy chose on purpose — low confidence, or the router itself
+  picking `handoff` — is `ok`, not `error`: it is the system working as designed,
+  and it is a large share of normal traffic. Only a backend that failed with no
+  fallback left is `error`.
 - `outcome` (cloud calls): `ok` or `error`. `provider`: `groq` or `gemini`. The
   cloud-down alert fires when there are errors and no `ok` for 5 minutes.
 - `rating`: `up` or `down`, counted when `/v1/feedback` stores a rating.
@@ -171,16 +198,38 @@ Label values:
 
 ## 6. Environment the gateway receives (from docker-compose.yml)
 `COREBANK_URL`, `COREBANK_API_KEY`, `OLLAMA_URL`, `CHROMA_URL`, `REDIS_URL`,
-`DATABASE_URL`, `MLFLOW_TRACKING_URI`, `POLICY_PATH`, `GROQ_API_KEY`,
-`GEMINI_API_KEY`, `HTTPS_PROXY`, `HTTP_PROXY`, `NO_PROXY`, `APP_VERSION`.
-optional: set LLM_BASE_URL in compose, otherwise defaulted in code
+`DATABASE_URL`, `MLFLOW_TRACKING_URI`, `ROUTER_MODEL_URI`, `POLICY_PATH`,
+`GROQ_API_KEY`, `GEMINI_API_KEY`, `HTTPS_PROXY`, `HTTP_PROXY`, `NO_PROXY`,
+`APP_VERSION`.
 
-## 7. Router improvement loop — proposed by Rejaa, for Zarmeen to review
+`ROUTER_RELOAD_SECONDS` (§7.4) is neither set nor read yet: the gateway loads the
+router once at startup.
 
-**Status: proposal.** Nothing here is agreed until Zarmeen reviews it. This section covers
-what the retrain → shadow → promote loop (`ml/`) needs from the gateway. The ML side
-already reads exactly these names (`ml/feedback_io.py`, tested against this schema in
-`ml/tests/test_feedback_io.py`). If a name changes here, change those queries in the same PR.
+Optional, with a default in code:
+- `LLM_BASE_URL` — overrides the provider's base URL. The red-team test relies on
+  this being read from the environment (§3).
+- `ROUTER_STUB=1` — use the keyword stub instead of a trained router.
+- `BACKENDS_FAKE=1`, or a comma list of routes — canned replies instead of model
+  calls. Used by CI and by local runs with no Ollama.
+- With `DATABASE_URL` unset the audit store is a no-op and the gateway still
+  serves, so a Postgres outage is not a gateway outage (§7.1).
+
+## 7. Router improvement loop — agreed
+
+Proposed by Rejaa, reviewed and accepted. This section covers what the
+retrain → shadow → promote loop (`ml/`) needs from the gateway.
+
+**Built:** §7.1 storage, §7.2 agent corrections, §7.5 the threshold rule, §7.6 the
+router metrics. The gateway's own tests run Rejaa's three queries from
+`ml/feedback_io.py` against these tables, so a column name cannot drift apart
+silently.
+
+**Specified, not built:** §7.3 shadow mode and §7.4 periodic model reload. The
+`shadow_predictions` table and its row type exist and nothing writes to them yet;
+`modelroute_router_online_accuracy` is declared and not set. Retraining runs offline
+through `ml/` in the meantime.
+
+If a name here changes, change those queries in the same PR.
 
 ### 7.1 Storage (Postgres, `DATABASE_URL`)
 Rows are keyed by the gateway's **`message_id`**, the id `/v1/feedback` already sends, so
