@@ -12,6 +12,10 @@ from .gateway import GatewayClient, GatewayError, get_gateway
 
 # Demo customers seeded by corebank. Corebank has no "list customers" endpoint.
 PERSONAS: tuple[str, ...] = ("C0001", "C0002", "C0003")
+# The demo staff login: the only persona that sees the Agent console and Admin pages.
+# Not a corebank customer, so it never reaches corebank or the chat. This is a demo
+# persona switch, not authentication.
+ADMIN = "admin"
 PKT = timezone(timedelta(hours=5), "PKT")  # Pakistan has no daylight saving
 
 
@@ -44,7 +48,13 @@ def persona(customer_id: str) -> CustomerInfo | None:
         return None
 
 
+def is_admin(user: str) -> bool:
+    return user == ADMIN
+
+
 def persona_name(customer_id: str) -> str | None:
+    if is_admin(customer_id):
+        return None
     info = persona(customer_id)
     return info.full_name if info else None
 
@@ -61,6 +71,8 @@ def sms_inbox(customer_id: str) -> list[dict]:
 
 
 def persona_label(customer_id: str) -> str:
+    if is_admin(customer_id):
+        return "Admin (staff)"
     name = persona_name(customer_id)
     return f"{name} ({customer_id})" if name else customer_id
 

@@ -1,4 +1,4 @@
-"""Customer chat page. Home.py (the entry point) sets the theme and sidebar links."""
+"""Customer chat page. Home.py (the entry point) sets the theme, sidebar and login."""
 
 import uuid
 
@@ -13,7 +13,6 @@ from app.ui import (
     gateway,
     greeting,
     is_mock,
-    persona_label,
     persona_name,
     sms_inbox,
 )
@@ -25,10 +24,6 @@ chats: dict = state.setdefault("chats", {})
 
 def new_session() -> dict:
     return {"session_id": str(uuid.uuid4()), "history": []}
-
-
-def switch_customer(customer_id: str) -> None:
-    state.customer = customer_id
 
 
 def new_chat() -> None:
@@ -78,7 +73,6 @@ chat = chats.setdefault(customer, new_session())  # one conversation per custome
 # ---------------------------------------------------------------- sidebar
 with st.sidebar:
     st.button("New chat", icon=":material/edit_square:", width="stretch", on_click=new_chat)
-    c.account_menu(PERSONAS, customer, persona_label, switch_customer)
 
 # ---------------------------------------------------------------- conversation
 raw = st.chat_input(

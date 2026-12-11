@@ -59,6 +59,17 @@ def test_sending_a_message_shows_bubble_reply_and_trail(app):
     assert "How can Rahbar help" not in text  # the empty state is gone
 
 
+def test_bank_document_reply_shows_its_sources(app):
+    app.chat_input[0].set_value("What is my balance?").run()
+    assert "Sources" not in html_text(app)
+    app.chat_input[0].set_value("Fees for an Islamic account").run()
+    assert not app.exception
+    text = html_text(app)
+    assert '<div class="src">' in text
+    assert "Islamic Banking Products" in text
+    assert "· Rahbar Islamic Savings Account (Mudarabah)" in text
+
+
 def test_only_the_newest_reply_animates(app):
     app.chat_input[0].set_value("What is my balance?").run()
     app.chat_input[0].set_value("fees please").run()
