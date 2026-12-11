@@ -11,7 +11,7 @@ TAG=${1:?usage: deploy.sh <tag>}
 APP=${APP_DIR:-/opt/modelroute}
 RELEASE="$APP/releases/$TAG"
 ENV_FILE="$APP/shared/.env"
-KEEP=${KEEP_RELEASES:-5}
+KEEP=${KEEP_RELEASES:-3}  # current + previous (rollback) + one spare
 
 [ -d "$RELEASE" ] || { echo "release dir $RELEASE missing"; exit 1; }
 [ -f "$ENV_FILE" ] || { echo "$ENV_FILE missing"; exit 1; }
@@ -36,11 +36,14 @@ echo "==> Starting $TAG"
 compose up -d --no-build --remove-orphans --wait --wait-timeout "${WAIT_TIMEOUT:-300}"
 compose ps --format 'table {{.Service}}\t{{.Status}}'
 
-echo "==> Pruning old releases (keeping $KEEP) and dangling images"
+echo "==> Pruning old releases (keeping $KEEP) and their images"
 keep_prev=$(cat "$APP/previous" 2>/dev/null || true)
 ls -1dt "$APP"/releases/*/ 2>/dev/null | sed 's#/$##' | tail -n +"$((KEEP + 1))" | while read -r old; do
   [ "$old" = "$RELEASE" ] || [ "$old" = "$keep_prev" ] || rm -rf "$old"
 done
-docker image prune -f >/dev/null
+# Our images are tagged with the commit SHA, so `docker image prune` never sees them as
+# dangling. Remove every tag that no longer has a release folder (rollback targets stay;
+# anything removed can be pulled from GHCR again). In-use images are refused by Docker.
+bash "$RELEASE/deploy/scripts/prune-images.sh" "$APP" "$ENV_FILE" || true
 
 echo "==> Deployed $TAG"

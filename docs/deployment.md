@@ -37,7 +37,7 @@ Layout on the VM:
 
 ```
 /opt/modelroute/
-  releases/<sha>/      repo snapshot per deploy (last 5 kept)
+  releases/<sha>/      repo snapshot per deploy (last 3 kept)
   shared/.env          secrets, written by CD from GitHub secrets (mode 600)
   current -> releases/<sha>
   previous             path of the release before current (rollback target)
@@ -45,6 +45,11 @@ Layout on the VM:
 
 Compose project name is fixed (`modelroute`), so volumes (Postgres, MLflow, Ollama
 models, corebank DB) survive every release.
+
+After every deploy, `deploy/scripts/prune-images.sh` deletes images that no kept release
+uses: old SHA-tagged service images and third-party images left behind by version bumps.
+Rollback targets and one-off job images stay. Run it by hand if the disk fills up:
+`bash /opt/modelroute/current/deploy/scripts/prune-images.sh`.
 
 ### Why 8 GiB and not 16 GiB (yet)
 
