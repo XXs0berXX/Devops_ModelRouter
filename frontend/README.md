@@ -9,7 +9,11 @@
 | `views/agent_console.py` | `/agent` | Agents: handoff queue, correct the route and resolve |
 | `views/admin.py` | `/admin` | Admins: audit log (filters, CSV), policy and threshold, router models |
 
-The staff pages have **no login yet** (synthetic data only); add one before a real demo.
+Pages depend on who is "logged in" through the account menu (bottom-left): the synthetic
+customers C0001–C0003 only get **Chat**; the **Admin (staff)** persona only gets **Agent
+console** and **Admin**. A page a persona can't see isn't registered, so its URL opens that
+persona's default page. This is a demo persona switch, **not a login**: anyone can pick
+Admin from the menu, so add real authentication before exposing staff pages.
 The pages talk to the gateway through `app/gateway.py`, and to corebank only for customer
 names, OTP verification and the demo SMS inbox (`app/corebank.py`). Page logic lives in
 `app/` (`components.py`, `console.py`) so it is unit-tested.

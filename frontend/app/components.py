@@ -345,24 +345,35 @@ def account_menu(
     current: str,
     label: Callable[[str], str],
     on_switch: Callable[[str], None],
+    staff: tuple[str, ...],
 ) -> None:
     """Claude-style account button pinned to the bottom-left of the sidebar."""
+    is_staff = current in staff
     with (
         st.container(key="account"),
-        st.popover(label(current), icon=":material/account_circle:", width="stretch"),
+        st.popover(
+            label(current),
+            icon=":material/admin_panel_settings:" if is_staff else ":material/account_circle:",
+            width="stretch",
+        ),
     ):
-        st.caption("Log in as a synthetic customer")
-        for cid in personas:
-            st.button(
-                label(cid),
-                key=f"persona-{cid}",
-                icon=":material/check:" if cid == current else ":material/person:",
-                type="tertiary",
-                width="stretch",
-                disabled=cid == current,
-                on_click=on_switch,
-                args=(cid,),
-            )
+        groups = (
+            ("Synthetic customers", personas, "person"),
+            ("Staff", staff, "admin_panel_settings"),
+        )
+        for title, users, ic in groups:
+            st.caption(title)
+            for uid in users:
+                st.button(
+                    label(uid),
+                    key=f"persona-{uid}",
+                    icon=":material/check:" if uid == current else f":material/{ic}:",
+                    type="tertiary",
+                    width="stretch",
+                    disabled=uid == current,
+                    on_click=on_switch,
+                    args=(uid,),
+                )
 
 
 SUGGESTIONS: tuple[tuple[str, str], ...] = (
