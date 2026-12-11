@@ -107,6 +107,7 @@ def admin(env, folder: Path) -> AppTest:
     st.cache_resource.clear()
     st.cache_data.clear()
     app = AppTest.from_file(HOME, default_timeout=30)
+    app.session_state["customer"] = "admin"  # only the admin persona has the Admin page
     app.run()
     app.switch_page("views/admin.py").run()
     assert not app.exception
