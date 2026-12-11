@@ -121,6 +121,21 @@
 .why .na { color: var(--mist); opacity: 0.7; }
 .why-src { margin: 10px 0 0; font-size: 0.75rem; color: var(--mist); }
 
+/* Sources under a bank-documents reply. The snippet shows on hover. */
+.src { margin: 2px 0 6px; font-size: 0.85rem; }
+.src-label {
+  display: block; margin-bottom: 4px; font-size: 0.75rem; color: var(--mist);
+  text-transform: uppercase; letter-spacing: 0.04em;
+}
+.src ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.src-row { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px; cursor: default; }
+.src-n {
+  display: inline-block; min-width: 20px; padding: 0 5px; border-radius: 6px;
+  border: 1px solid var(--sand); color: var(--sand);
+  font-size: 0.75rem; line-height: 18px; text-align: center;
+}
+.src-sec { color: var(--mist); }
+
 /* ---------------------------------------------------------------- thinking dots */
 .dots { display: inline-flex; gap: 6px; padding: 10px 0 4px; }
 .dots span {

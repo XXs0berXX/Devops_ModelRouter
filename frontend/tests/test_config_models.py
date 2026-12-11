@@ -95,3 +95,41 @@ def test_other_shapes_ignore_unknown_keys():
     policy = Policy.from_json({"version": 1, "confidence_threshold": 0.7})
     assert policy.effective_threshold is None
     assert policy.routes == {}
+
+
+# Exactly what backends/rag.py builds (Ali's PR #14), including keys the UI ignores.
+RAG_CITATIONS = [
+    {
+        "id": 1,
+        "source": "schedule-of-charges.md",
+        "title": "Rahbar Bank Schedule of Charges",
+        "section": "ATM charges",
+        "snippet": "Cash withdrawal at a Rahbar Bank ATM: free.",
+        "distance": 0.2314,
+    },
+    {"id": "2", "source": "account-terms.md", "title": None, "section": "Opening an account"},
+]
+
+
+def test_rag_citations_parse_and_ignore_extra_keys():
+    r = ChatResponse.from_json({**PLACEHOLDER_REPLY, "route": "rag", "citations": RAG_CITATIONS})
+    assert [c.id for c in r.citations] == [1, 2]
+    assert r.citations[0].title == "Rahbar Bank Schedule of Charges"
+    assert r.citations[0].snippet == "Cash withdrawal at a Rahbar Bank ATM: free."
+    assert not hasattr(r.citations[0], "distance")
+    assert r.citations[1].title is None
+    assert r.citations[1].source == "account-terms.md"
+
+
+@pytest.mark.parametrize("value", [None, [], "nope", {"id": 1}])
+def test_missing_or_odd_citations_give_none(value):
+    data = {**PLACEHOLDER_REPLY, "citations": value} if value is not None else PLACEHOLDER_REPLY
+    assert ChatResponse.from_json(data).citations == ()
+
+
+def test_junk_citation_items_are_skipped():
+    items = ["x", 3, {"section": "no document named"}, {"id": "one", "title": "T"}]
+    r = ChatResponse.from_json({**PLACEHOLDER_REPLY, "citations": items})
+    assert len(r.citations) == 1
+    assert r.citations[0].title == "T"
+    assert r.citations[0].id is None  # an id that isn't a number is dropped, not invented
