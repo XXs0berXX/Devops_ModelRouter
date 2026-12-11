@@ -1,4 +1,16 @@
+"""Test setup for the gateway.
+
+`router/` and `backends/` live at the repo root. In the container the Dockerfile
+copies them next to app/, so plain imports work. Running pytest from gateway/
+they are one directory up, so add that to the path.
+
+Tests always use the keyword router stub: a trained model is not in the repo,
+and unit tests should not depend on one.
+"""
+
+import os
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+os.environ.setdefault("ROUTER_STUB", "1")
