@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import os
 
 from backends import BackendError, BackendRequest, BackendResponse, get_backend
 
@@ -19,9 +20,17 @@ ROUTES = ("slm", "rag", "vision", "llm")
 # Where to go when a route fails. handoff means "give up, fetch a human".
 FALLBACK = {"llm": "slm", "rag": "slm", "slm": "handoff", "vision": "handoff"}
 
-# Generous because Ollama loads one model at a time: a text->photo switch
-# costs a model load of several seconds on the VM.
-TIMEOUTS = {"slm": 30, "rag": 30, "vision": 60, "llm": 30}
+# Generous because the CPU-only VM swaps models: after a photo, the vision model has
+# pushed qwen2.5:3b out of memory, so the next SLM/RAG question needs a reload
+# (~16 s) plus the answer (p95 ~20 s SLM, ~18 s mean RAG) and went past the old 30 s
+# (measured: balance question -> handoff after 30.6 s). Vision takes ~115-145 s per
+# photo on the VM (docs/benchmarks-vm.md). Override with *_TIMEOUT_SECONDS.
+TIMEOUTS = {
+    "slm": float(os.getenv("SLM_TIMEOUT_SECONDS", "90")),
+    "rag": float(os.getenv("RAG_TIMEOUT_SECONDS", "90")),
+    "vision": float(os.getenv("VISION_TIMEOUT_SECONDS", "150")),
+    "llm": 30,
+}
 
 _backends: dict[str, object] = {}
 

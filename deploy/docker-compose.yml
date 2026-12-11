@@ -74,9 +74,28 @@ services:
       CHROMA_URL: http://chromadb:8000
       REDIS_URL: redis://redis:6379/0
       DATABASE_URL: postgresql://${POSTGRES_USER:-modelroute}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-modelroute}
-      MLFLOW_TRACKING_URI: http://mlflow:5000 ROUTER_MODEL_URI=models:/modelroute-router@production
+      MLFLOW_TRACKING_URI: http://mlflow:5000
+      # Live traffic uses the router MLflow marks @production (docs/rejaa-ml-handoff.md).
+      # The gateway falls back to the keyword stub if no model is registered yet.
+      ROUTER_MODEL_URI: ${ROUTER_MODEL_URI:-models:/modelroute-router@production}
+      # Fail fast if MLflow is down: the router loads at start-up, and MLflow's default
+      # retries block it for ~64 s (past the health check), instead of falling back to
+      # the keyword stub in ~2 s. Measured on the VM.
+      MLFLOW_HTTP_REQUEST_MAX_RETRIES: "1"
+      MLFLOW_HTTP_REQUEST_TIMEOUT: "5"
       POLICY_PATH: /policies/policy.yaml
       GROQ_API_KEY: ${GROQ_API_KEY:-}
+      # Groq retired llama-3.3-70b-versatile (the backends default; chat calls now 404).
+      # gpt-oss-120b is the closest available model; tested with masked complaints.
+      LLM_MODEL: ${LLM_MODEL:-openai/gpt-oss-120b}
+      # Vision on the CPU-only VM needs ~60-70 s per photo. Every hop must allow more
+      # than that: the gateway's vision timeout, the backends' Ollama client (default
+      # 120 s) and the frontend's call to the gateway (FRONTEND_HTTP_TIMEOUT below).
+      VISION_TIMEOUT_SECONDS: ${VISION_TIMEOUT_SECONDS:-150}
+      # SLM/RAG: a question right after a photo needs a model reload on the VM (~16 s).
+      SLM_TIMEOUT_SECONDS: ${SLM_TIMEOUT_SECONDS:-90}
+      RAG_TIMEOUT_SECONDS: ${RAG_TIMEOUT_SECONDS:-90}
+      OLLAMA_TIMEOUT_SECONDS: "160"
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       # The only way out: through the allow-listing proxy.
       HTTPS_PROXY: http://egress-proxy:3128
@@ -84,6 +103,10 @@ services:
       NO_PROXY: corebank,ollama,chromadb,redis,postgres,mlflow,prometheus,localhost,127.0.0.1
     volumes:
       - ../policies:/policies:ro
+      # gateway/app/audit.py applies deploy/sql/001_audit.sql on start-up and looks for it
+      # two levels above app/ (= /deploy/sql in the image). The image does not contain
+      # it, so without this mount the audit log silently disables itself.
+      - ../deploy/sql:/deploy/sql:ro
     depends_on:
       corebank: { condition: service_healthy }
       postgres: { condition: service_healthy }
@@ -112,6 +135,8 @@ services:
     build: ../frontend
     environment:
       GATEWAY_URL: http://gateway:8000
+      # Longer than the gateway's vision timeout (150 s), so a photo does not error here.
+      FRONTEND_HTTP_TIMEOUT: "170"
       COREBANK_URL: http://corebank:8100
       COREBANK_API_KEY: ${COREBANK_API_KEY}
       DRIFT_DIR: /drift

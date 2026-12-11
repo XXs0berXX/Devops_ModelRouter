@@ -14,6 +14,7 @@ from app.dispatch import dispatch
 from app.masking import MaskingFailed, mask, unmask
 from app.policy import Policy
 from app.schemas import ChatRequest, ChatResponse
+from app.shadow import schedule as schedule_shadow
 
 log = logging.getLogger(__name__)
 
@@ -96,6 +97,7 @@ async def handle(req: ChatRequest) -> ChatResponse:
     prediction = router_predict(req.message).to_dict()
     decision = policy.decide(req, prediction, model_tau=model_tau)
     metrics.observe_routing(prediction, decision, policy.effective_threshold(model_tau))
+    routed_to = decision.route  # what router + policy decided, before any fallback
 
     resp = None
     mapping: dict[str, str] = {}
@@ -180,6 +182,11 @@ async def handle(req: ChatRequest) -> ChatResponse:
             latency_ms=decision.latency_ms,
         )
     )
+    # Shadow mode (§7.3), in the background. Skipped when the stored route was changed
+    # by a backend fallback or failed masking: then audit_log.route says nothing about
+    # the router, and promote.py would be comparing infrastructure, not models.
+    if decision.route == routed_to:
+        schedule_shadow(req, message_id, policy, decision.router_version)
 
     return ChatResponse(
         reply=reply,
