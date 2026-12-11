@@ -259,6 +259,9 @@ services:
       GF_PLUGINS_PLUGIN_ADMIN_ENABLED: "false"
     volumes:
       - grafana-data:/var/lib/grafana
+      # Data source and the compliance dashboard (monitoring/README.md).
+      - ../monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ../monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
     deploy:
       resources: { limits: { memory: 512m } }
 
