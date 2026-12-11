@@ -1,0 +1,301 @@
+text,production_route,challenger_route,label
+a woman phoned saying she was from head office and I read her the six digit code,handoff,handoff,handoff
+after a call from so-called customer care my savings vanished,handoff,handoff,handoff
+I cannot log in anymore and the email on my profile was swapped without me,handoff,handoff,handoff
+"a stranger on WhatsApp got me to approve a request and Rs 80,000 is missing",handoff,handoff,handoff
+my SIM went dead and right after that transfers started leaving my account,handoff,handoff,handoff
+"I bought a phone from an Instagram page, paid upfront, nothing ever came",handoff,handoff,handoff
+a man keeps extorting weekly payments out of me,handoff,handoff,handoff
+"my late mother's account still receives payments, what should we do",handoff,handoff,handoff
+there is a personal loan in my name that I never applied for,handoff,handoff,handoff
+the police want a letter from the bank about the theft,handoff,handoff,handoff
+my laptop got hacked and someone used my internet banking,handoff,handoff,handoff
+I gave remote access of my phone to a fake bank technician,slm,handoff,handoff
+my gym membership ended in March yet they billed my card again in May,slm,slm,llm
+"the car rental firm is still holding 50,000 on my card three weeks later",handoff,handoff,llm
+"dinner bill was 4,200 but 6,200 got deducted",handoff,slm,llm
+the online shop accepted my return yet the money is not back on the card,llm,llm,llm
+"my internet bill got paid two times this month, can one be reversed",llm,llm,llm
+"withdrew 20,000 from the machine but only 15,000 came out",llm,llm,llm
+there's an annual maintenance charge nobody told me about,handoff,handoff,llm
+I was charged a conversion rate far above the market rate in Bangkok,llm,llm,llm
+a charge from an app store that I know nothing about,llm,llm,llm
+how many working days does an inter-city cheque take,rag,rag,rag
+can overseas Pakistanis open a Roshan Digital account with you,rag,rag,rag
+how much do you charge when the credit card bill is paid late,slm,slm,rag
+which of your cards are lifetime free,rag,rag,rag
+are there charges for swiping my debit card in Europe,rag,rag,rag
+how much must sit in a current account to avoid charges,rag,rag,rag
+what return do your one year term deposits give,handoff,handoff,rag
+can my son get an add-on card on my account,rag,rag,rag
+my pay for this month isn't showing yet,slm,slm,slm
+"I'm travelling to Turkey next week, note it on my card",slm,slm,slm
+typed the wrong PIN three times and now the card won't work,slm,slm,slm
+order me a 25 leaf cheque book,handoff,handoff,slm
+"set my IBFT limit to 200,000",handoff,handoff,slm
+list today's transactions,slm,slm,slm
+stop the standing order for my car installment,slm,slm,slm
+"my replacement card arrived, switch it on",slm,slm,slm
+"freeze my card right now, I lost my bag",slm,slm,slm
+did the Raast payment to my sister go through,slm,slm,slm
+connect me with a human please,handoff,handoff,handoff
+someone pretending to be from the State Bank asked for my card's CVV and I gave it,handoff,handoff,handoff
+I told a caller the code that came on my phone and now there is a withdrawal,llm,llm,handoff
+my brother-in-law knows my login and keeps moving money without asking,handoff,handoff,handoff
+"a fake courier link asked for my card details, I entered them",slm,slm,handoff
+the app shows a device I don't own logged into my account,handoff,handoff,handoff
+"an investment scheme on Facebook took 200,000 from me",handoff,handoff,handoff
+I was tricked into installing an app and now my account is drained,handoff,handoff,handoff
+my wallet with my CNIC and cards was snatched at a signal,handoff,handoff,handoff
+a man posing as a telecom agent swapped my SIM,handoff,handoff,handoff
+a person used my photos to apply for a credit card in my name,slm,slm,handoff
+a buyer sent a fake payment screenshot and I handed over the goods,slm,handoff,handoff
+"someone keeps trying to reset my banking PIN, codes arrive that I never asked for",slm,slm,handoff
+"my father was told his account would be closed unless he shared his PIN, and he did",handoff,handoff,handoff
+"a job offer made me pay a registration fee from my account, I think it was fraud",llm,llm,handoff
+there are logins to my net banking from another city at midnight,rag,rag,handoff
+I clicked an SMS link about a prize and gave my debit card number,handoff,handoff,handoff
+my cousin stole my cheque book and cashed two cheques,handoff,slm,handoff
+a lady on a video call convinced me to send money for customs charges,handoff,handoff,handoff
+money left my account to a wallet I've never heard of after a phone call,handoff,handoff,handoff
+my email was hacked and the hacker requested a new card to a different address,slm,slm,handoff
+someone is pressuring me to open an account and hand them the card,handoff,handoff,handoff
+a rental agent took my advance and switched off his phone,handoff,handoff,handoff
+my old phone was sold without wiping it and someone is using my app,slm,slm,handoff
+someone at my office saw my PIN and used my card,slm,slm,handoff
+I got a call about a lottery and shared my account details,handoff,handoff,handoff
+a fraudster has my CNIC copy and is calling the bank pretending to be me,handoff,handoff,handoff
+the streaming service I cancelled in January is still deducting every month,handoff,handoff,llm
+hotel took a security amount at check-in and never gave it back,llm,llm,llm
+the chemist took the same amount from my card two times,llm,llm,llm
+I returned shoes online two weeks ago and the refund still hasn't hit my card,llm,llm,llm
+my water bill payment went through twice from the app,llm,llm,llm
+"the ATM at the mall debited 10,000 but gave no cash",llm,llm,llm
+there's a card replacement fee on my statement but I never asked for a new card,llm,llm,llm
+the dirham rate on my card purchase was way off from what the bank website showed,llm,llm,llm
+"a 3,500 charge from a company I've never dealt with",handoff,handoff,llm
+"the petrol pump charged 9,000 instead of 900",handoff,handoff,llm
+"I paid for a flight, it got cancelled, and the airline's refund is missing",llm,llm,llm
+the school fee payment left my account but the school says it never arrived,llm,llm,llm
+an SMS charge appears every month though I disabled alerts,llm,llm,llm
+the taxi app charged my card after I cancelled the ride,llm,llm,llm
+my installment plan charged a processing fee nobody mentioned,llm,llm,llm
+I was charged a foreign transaction fee on a local website,llm,llm,llm
+the bank deducted an excise duty I don't understand,handoff,handoff,llm
+a merchant reversed my payment and then took it again two days later,llm,llm,llm
+what are the charges for a cheque book of 50 leaves,handoff,handoff,rag
+is there a waiver on the annual fee if I spend enough,rag,rag,rag
+how long does an outstation cheque take in Quetta,rag,rag,rag
+can a freelancer open a foreign currency account,rag,rag,rag
+"if I draw cash on my credit card, what do you charge",slm,slm,rag
+which debit card works for online shopping abroad,rag,rag,rag
+what is the minimum deposit to open a savings account,rag,rag,rag
+do you have a profit-bearing current account,rag,rag,rag
+what is the charge for a pay order,rag,rag,rag
+can non-residents open an Asaan account,rag,rag,rag
+what are the rates on your six month term deposit,rag,rag,rag
+is there any fee for using another bank's ATM,rag,rag,rag
+do supplementary cardholders get their own statements,handoff,handoff,rag
+what is the interest-free period on your credit cards,rag,rag,rag
+how much does an international debit card cost per year,rag,rag,rag
+what limits apply to a basic banking account,handoff,handoff,rag
+my bonus was credited by the company but I can't see it,slm,slm,slm
+"I'll be in Saudi Arabia for Umrah, please allow my card there",rag,slm,slm
+card says blocked after I entered the PIN wrong at the ATM,slm,slm,slm
+send me a fresh cheque book to my branch,handoff,rag,slm
+"lower my daily ATM limit to 20,000",handoff,handoff,slm
+show the last ten debits on my account,slm,slm,slm
+end my standing instruction for the committee payment,handoff,handoff,slm
+"the new card came in the post, please turn it on",slm,slm,slm
+"stop my card immediately, I left it in a taxi",slm,slm,slm
+did my 1Link transfer to my friend land,slm,slm,slm
+move my mailing address to Lahore,slm,slm,slm
+is the Raast transfer I made at noon done,slm,slm,slm
+temporarily disable my credit card,slm,rag,slm
+my salary from last week is still missing in the app,slm,slm,slm
+"unlock my card, I typed the PIN wrong",slm,slm,slm
+increase my online shopping limit,slm,slm,slm
+give me my mini statement,slm,slm,slm
+has the payment to my landlord gone through,slm,slm,slm
+change my card PIN,slm,slm,slm
+"my card is stuck as inactive, activate it please",slm,slm,slm
+tell me the money left in my current account,rag,rag,slm
+"send 5,000 to my saved beneficiary",slm,slm,slm
+pay my electricity bill from savings,handoff,handoff,slm
+change my registered mobile number,slm,slm,slm
+download my statement for October,llm,llm,slm
+turn off international transactions on my card,slm,slm,slm
+reset my mobile banking password,handoff,handoff,slm
+when is my credit card due date,slm,slm,slm
+top up my phone with 500 rupees,rag,rag,slm
+add a new beneficiary for interbank transfer,slm,slm,slm
+how much limit is left on my credit card,slm,slm,slm
+enable online shopping on my debit card,slm,slm,slm
+update my email address,slm,slm,slm
+has Monday's cheque deposit cleared,handoff,rag,slm
+cancel the transfer I scheduled for Friday,slm,slm,slm
+what documents do I need to open a savings account,rag,rag,rag
+do you have an Islamic home finance product,rag,rag,rag
+what are your branch timings during Ramadan,handoff,handoff,rag
+how much profit does your basic savings account pay,rag,rag,rag
+is there a fee for SMS alerts,rag,rag,rag
+how does your car financing work,rag,rag,rag
+can a student open an account without a salary slip,rag,rag,rag
+what is the most I can send through IBFT in a day,rag,rag,rag
+do you offer locker facilities,handoff,handoff,rag
+which papers are needed for a business account,handoff,handoff,rag
+what is the age limit for a junior account,rag,rag,rag
+do you charge for a duplicate statement,llm,llm,rag
+how long does a new debit card take to arrive,slm,slm,slm
+is zakat deducted automatically from savings accounts,rag,rag,rag
+what insurance comes with the platinum card,handoff,handoff,rag
+compare your savings account with a term deposit for saving over two years,handoff,handoff,llm
+explain why my credit card interest is higher this month,slm,slm,llm
+I want to understand how the minimum payment on my card is calculated,rag,rag,llm
+help me plan how to pay off my credit card balance in six months,slm,slm,llm
+why did my account get debited for tax on cash withdrawal,llm,llm,llm
+"my statement shows a reversal and then the same charge again, what happened",llm,llm,llm
+explain the difference between IBFT and Raast for large payments,llm,llm,llm
+"I was charged withholding tax on profit, how is that worked out",llm,llm,llm
+why is my available balance lower than my ledger balance,slm,slm,llm
+"which costs me less for sending money to the UK, a wire or a card payment",slm,rag,llm
+break down the fees on my last international transfer,rag,rag,llm
+a merchant took a pre-authorisation and then charged a different amount,llm,llm,llm
+"my profit payout was smaller than last quarter, why",handoff,handoff,llm
+walk me through what happens if I miss two loan installments,handoff,handoff,rag
+I disagree with a charge on my statement and want to dispute it,llm,llm,llm
+I want to file a formal complaint about your branch staff,handoff,handoff,handoff
+put me through to a real person,handoff,handoff,handoff
+"my spouse died last month, can I get to the funds he left with you",slm,slm,handoff
+I think someone filmed me at the ATM and copied my card,slm,slm,slm
+I've been threatened by a recovery agent from your bank,handoff,handoff,handoff
+"there is a court order about my account, who handles that",handoff,handoff,handoff
+"I got an email from you asking for my password, is it real",slm,slm,handoff
+"your agent was rude to me, I want to escalate",handoff,handoff,handoff
+someone withdrew cash with my card while I was asleep,llm,llm,llm
+I want to speak to the branch manager about my case,handoff,handoff,handoff
+an unknown person used my CNIC to open an account,handoff,handoff,handoff
+"I keep getting calls asking for my card number, I feel harassed",slm,slm,handoff
+"I need help, my account was emptied overnight",handoff,handoff,handoff
+"I'm not satisfied with the bot, give me a human",handoff,handoff,handoff
+my business account was used for a payment I didn't authorise,llm,llm,llm
+what is my savings balance right now,slm,slm,slm
+"transfer 12,000 to my mother's account",handoff,handoff,slm
+pay my gas bill,handoff,handoff,slm
+I want to talk to someone about a mistake your teller made,handoff,handoff,handoff
+set up a monthly transfer to my brother,slm,slm,slm
+stop all SMS alerts except transactions,slm,slm,slm
+disable internet purchases on my credit card,rag,rag,slm
+generate an e-statement for last quarter,handoff,handoff,slm
+what time did my last transaction happen,slm,slm,slm
+change my login username,slm,handoff,slm
+turn on two-step verification,handoff,handoff,slm
+add my daughter's school as a biller,handoff,handoff,slm
+show my pending payments,slm,slm,slm
+pay my credit card bill in full,slm,slm,slm
+freeze international ATM withdrawals,llm,llm,slm
+update my CNIC expiry date,handoff,handoff,slm
+switch my statements to email,slm,slm,slm
+request a balance certificate,handoff,handoff,slm
+turn off contactless on my debit card,slm,slm,slm
+how much did I spend on my card this month,slm,slm,slm
+remove an old beneficiary,handoff,handoff,slm
+pay my internet bill now,handoff,handoff,slm
+set a spending limit on my card,slm,slm,slm
+"order a replacement card, mine is damaged",slm,slm,slm
+is my standing order for rent active,slm,slm,slm
+"a person keeps phoning my mother claiming to be from your bank, make it stop",handoff,handoff,handoff
+show me charges from last week,slm,slm,slm
+renew my fixed deposit for another year,handoff,handoff,slm
+why is the profit on my savings lower than the rate you advertised,llm,llm,llm
+enable my card for ATM use,slm,slm,slm
+how much do your Shariah-compliant deposits earn yearly,rag,rag,rag
+how do I apply for a car loan,slm,slm,rag
+what are the requirements for a home loan,rag,rag,rag
+which branches open on Saturday,handoff,handoff,rag
+what is the fee for an inter-bank funds transfer,rag,rag,rag
+how much is the debit card replacement charge,rag,rag,rag
+what currencies can I hold in a foreign currency account,rag,rag,rag
+do you have an account for senior citizens,rag,rag,rag
+how old must I be to get your credit card,rag,rag,rag
+what are your ATM withdrawal limits for gold cards,rag,rag,rag
+is there a mobile app for business customers,handoff,handoff,rag
+what is a Roshan Digital Account,rag,rag,rag
+how do I apply for a personal loan,slm,slm,rag
+which cards earn reward points,rag,rag,rag
+what is the processing time for a home finance application,slm,slm,rag
+do you offer student loans,rag,rag,rag
+what is the cut-off time for same-day transfers,rag,rag,rag
+how many free withdrawals do I get per month,rag,rag,rag
+what is the fee for a bank statement in the branch,llm,llm,rag
+do you provide prize bond services,handoff,handoff,rag
+how do I become a priority customer,handoff,handoff,rag
+what is the limit on a freelancer digital account,handoff,rag,rag
+are cheque books free for current accounts,slm,slm,rag
+what are the charges for a demand draft,handoff,handoff,rag
+does the gold card include airport lounge access,rag,rag,rag
+what is your swift code,rag,rag,rag
+is there an account with no minimum balance,rag,rag,rag
+do you have branches in Gilgit,rag,rag,rag
+what does a Sahulat account mean,handoff,handoff,rag
+how do I open an account for my small business,rag,rag,rag
+"I'm saving for hajj in three years, which of your products suits me best",handoff,handoff,llm
+explain how profit is calculated on daily balance,rag,rag,llm
+why was my loan installment higher this month,handoff,handoff,llm
+help me understand the late fee and interest on my card statement,llm,llm,llm
+compare a car loan with leasing for a 2 million car,handoff,handoff,llm
+I want a budget plan using my last three months of spending,slm,slm,llm
+why was zakat deducted when my balance was below nisab,slm,slm,llm
+what would happen to my deposit if I break it after six months,slm,handoff,llm
+"my card bill has a markup charge, how was it worked out",llm,llm,llm
+is it better to pay my credit card in full or keep a balance,slm,slm,llm
+why did my credit limit go down,slm,slm,llm
+explain the charges on my remittance from Dubai,llm,llm,llm
+"which is cheaper for me abroad, a debit card or a credit card",rag,rag,llm
+why does my statement show a negative balance for a day,slm,slm,llm
+summarize where most of my money went last month,slm,slm,llm
+how would early settlement of my personal loan change the total cost,rag,rag,llm
+why did my transfer to another bank take three days,slm,slm,llm
+explain why my ATM withdrawal abroad cost so much,llm,llm,llm
+"I have 500,000 to save for a year, what options do I have",handoff,handoff,llm
+why are there two entries for one card payment on my statement,llm,llm,llm
+help me dispute an annual fee I think was waived,llm,llm,llm
+"I think my profit was calculated on the wrong rate, can you check",handoff,handoff,llm
+why was my cheque returned,slm,slm,llm
+explain what the markup on cash advance line means,slm,slm,llm
+"for me, is a term deposit or a savings certificate the better choice",rag,rag,llm
+why did my credit score drop after I paid off my card,slm,slm,llm
+"my standing order failed, why",slm,slm,slm
+why do I pay tax on profit but my friend doesn't,handoff,handoff,llm
+walk me through my loan amortisation schedule,handoff,handoff,llm
+I need someone to sit with me and sort out my late father's accounts,handoff,handoff,handoff
+I want to close my account and speak to someone about it,handoff,handoff,handoff
+connect me to customer service,handoff,handoff,handoff
+"this chatbot isn't helping, I need a person",handoff,handoff,handoff
+I want to report a staff member for asking for a bribe,handoff,handoff,handoff
+my account was frozen and nobody tells me why,handoff,handoff,handoff
+I need to talk to someone about a legal notice from the bank,handoff,handoff,handoff
+I've been waiting a month for my complaint to be resolved,slm,slm,handoff
+"my father has dementia, I need to manage his account",handoff,handoff,handoff
+I want to speak to a supervisor,handoff,handoff,handoff
+there's a garnishment on my account from the court,handoff,handoff,handoff
+I'm a victim of domestic abuse and need to separate our joint account,handoff,handoff,handoff
+the bank's recovery officer came to my house and threatened my family,handoff,handoff,handoff
+I want to raise a complaint with the banking ombudsman,handoff,handoff,handoff
+"my deceased brother had a locker here, how do we open it",handoff,handoff,handoff
+I've received a suspicious letter on your letterhead,handoff,handoff,handoff
+"please call me back, it's urgent",handoff,handoff,handoff
+someone is using my name to borrow money from people,slm,handoff,handoff
+"your branch refused to serve me, I want to complain",handoff,handoff,handoff
+"my account got blocked after a large deposit, I need help",handoff,handoff,handoff
+I want to report a phishing website pretending to be your bank,handoff,handoff,handoff
+let me speak to a human about my case,handoff,handoff,handoff
+my elderly mother's pension stopped coming and she is distressed,handoff,handoff,handoff
+I need help as a blind customer to use my account,handoff,handoff,handoff
+I want to escalate my unresolved dispute,handoff,handoff,handoff
+I'm getting threats from someone who knows my account number,handoff,handoff,handoff
+a staff member shared my details with someone else,slm,slm,handoff
+I want to file a fraud report with the police and need bank papers,handoff,handoff,handoff
+my account shows a lien I never agreed to,handoff,handoff,handoff
+"I need an agent, the app keeps logging me out",handoff,handoff,handoff
+I am being blackmailed with my bank statements,handoff,handoff,handoff

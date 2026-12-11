@@ -1,0 +1,62 @@
+# Topics drawn from Rahbar Bank's product terms and schedule of charges (rag/docs, Ali Hamza:
+# backend adapters incl. RAG, docs/contracts.md §3).
+# When Ali Hamza's documents change, update this list so the RAG questions follow the docs.
+products:
+  - debit card
+  - Rahbar Gold debit card
+  - credit card
+  - current account
+  - savings account
+  - Asaan account
+  - Roshan Digital Account
+  - Islamic savings account
+  - car financing
+  - home financing
+  - personal loan
+  - mobile banking app
+  - cheque book
+
+attributes:
+  - annual fee
+  - issuance fee
+  - replacement fee
+  - minimum balance
+  - profit rate
+  - markup rate
+  - late payment charge
+  - withdrawal limit
+  - daily transfer limit
+  - eligibility criteria
+  - required documents
+  - processing time
+  - SMS alert charges
+  - foreign transaction fee
+  - early settlement charge
+
+islamic_topics:
+  - Murabaha
+  - Ijarah
+  - Diminishing Musharakah
+  - Mudarabah profit sharing
+  - Shariah board
+  - riba-free banking
+  - Islamic banking certificate
+
+templates:
+  - "What is the {attr} on the {prod}?"
+  - "How much is the {attr} for a {prod}?"
+  - "Can you tell me the {attr} of your {prod}?"
+  - "what's the {attr} for {prod}"
+  - "Is there any {attr} on {prod}?"
+  - "I want to know the {attr} for the {prod}"
+  - "{prod} {attr}?"
+  - "Where can I find the {attr} for {prod}?"
+  - "Does the {prod} have a {attr}?"
+  - "Please share the {attr} of {prod}"
+
+islamic_templates:
+  - "How does {topic} work at Rahbar Bank?"
+  - "What is {topic}?"
+  - "Is your {prod} based on {topic}?"
+  - "Explain {topic} in simple words"
+  - "Does Rahbar Bank follow {topic}?"
