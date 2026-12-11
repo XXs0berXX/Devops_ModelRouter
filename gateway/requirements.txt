@@ -4,6 +4,10 @@ httpx==0.29.0
 pydantic==2.14.4
 prometheus-client==0.26.0
 pyyaml==6.0.4
+# Audit log and feedback in Postgres (app/store.py). SQLAlchemy stays below 2.1,
+# like ml/ and monitoring/evidently, which read the same tables.
+sqlalchemy==2.0.59
+psycopg[binary]==3.3.10
 # PII masking (app/masking.py): nothing raw about a customer reaches the cloud.
 presidio-analyzer==2.2.366
 # spaCy NER model for names, pinned to the SMALL model on purpose: Presidio's

@@ -62,6 +62,9 @@ Same request body. Runs routing + policy but calls **no** model. Returns the
 { "session_id": "s-123", "message_id": "m-456", "rating": "up" }
 ```
 `rating` is `"up"` or `"down"`. Low-rated answers become retraining signal.
+Replies `200 {"status": "stored"}`. A body that breaks the rules in §7.2, or a
+`message_id` the gateway never issued, gets `422` (not `404`, which the frontend reads
+as "endpoint not available"). Each call adds one `feedback` row (§7.1).
 
 ### GET /health, GET /metrics
 Unchanged from the placeholder. `/health` returns `{"status": "ok", ...}` —
@@ -69,6 +72,8 @@ deploy and CI depend on it.
 
 ### Console (admin) — read endpoints for the agent and admin pages
 Read-only, JSON. Text fields are the **masked** text from `audit_log`, never raw.
+When the gateway has no `DATABASE_URL`, these and `/v1/feedback` return `503`; chat
+still works.
 The §7 references are to the router-loop section in Rejaa's PR #7.
 - `GET /v1/handoffs?status=open` → messages routed to `handoff` that have no
   `corrected_route` yet, oldest first:
@@ -153,6 +158,7 @@ modelroute_leak_blocked_total
 modelroute_handoffs_total{reason}
 modelroute_feedback_total{rating}
 modelroute_llm_tokens_total{provider,direction}
+modelroute_audit_write_errors_total
 ```
 Note: the placeholder currently emits `modelroute_requests_total{route}` with no
 `outcome` label. Adding `outcome` is fine — just tell Ammara so her panels match.
@@ -166,6 +172,9 @@ Label values:
 - `direction`: `in` or `out`, from `BackendResponse.tokens_in` / `tokens_out` on the
   `llm` route. The dashboard's "cost vs all-cloud" panel multiplies these by an
   assumed price.
+- `modelroute_audit_write_errors_total`: chat messages whose `audit_log` row could not
+  be written (database down). The customer still gets the reply; this counter is how
+  anyone notices the gap.
 - `modelroute_latency_seconds` is a histogram (the dashboard reads p50/p95 from its
   `_bucket` series).
 
@@ -188,12 +197,15 @@ no separate `request_id` is needed. `session_id` is kept alongside it.
 
 | table | columns |
 |---|---|
-| `audit_log` | `message_id` (PK), `session_id`, `message_text` (**PII-masked**), `route` (final route), `confidence` (router top probability), `router_version` (= `decision.router_version`), `created_at` |
-| `feedback` | `message_id`, `session_id`, `rating` (`up`/`down`/null), `corrected_route` (null or a route, see 7.2), `created_at` |
+| `audit_log` | `message_id` (PK), `session_id`, `customer_id`, `message_text` (**PII-masked**), `route` (final route), `confidence` (router top probability), `reason`, `masked`, `backend`, `model`, `router_version` (= `decision.router_version`), `policy_version`, `latency_ms`, `created_at` (UTC) |
+| `feedback` | `message_id`, `session_id`, `rating` (`up`/`down`/null), `corrected_route` (null or a route, see 7.2), `created_at` (UTC). Append-only: a rating and a later correction of the same message are two rows |
 | `shadow_predictions` | `message_id`, `challenger_route`, `challenger_version`, `created_at` |
 
 `message_text` must be the masked text. The trainer masks again before training, but raw
-customer text should never be stored.
+customer text should never be stored. The gateway masks every message with the same
+masking as the `llm` route, whatever its route, and stores `<WITHHELD>` when masking
+cannot be proved complete. `audit_log` and `feedback` are created by the gateway
+(`gateway/app/store.py`) on first use.
 
 ### 7.2 Agent route correction
 `POST /v1/feedback` gets an optional `corrected_route`. Customers send `rating`; agents

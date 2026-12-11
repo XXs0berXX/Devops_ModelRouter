@@ -148,5 +148,5 @@ network. The job reads the gateway's `audit_log` from Postgres, compares it with
 router's training reference, and writes the result to the `drift-reports` volume. The
 frontend mounts that volume read-only at `/drift` and shows it on Admin > Drift.
 
-Until the gateway creates `audit_log`, the job records "nothing to compare yet" and
-exits successfully. Details: `monitoring/README.md`.
+The gateway creates `audit_log` on its first chat message. Before that (a fresh
+database), the job records "nothing to compare yet" and exits successfully. Details: `monitoring/README.md`.

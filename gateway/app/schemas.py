@@ -1,6 +1,8 @@
 from __future__ import annotations
 
-from pydantic import BaseModel
+from typing import Literal
+
+from pydantic import BaseModel, model_validator
 
 
 class ChatRequest(BaseModel):
@@ -29,6 +31,22 @@ class ChatResponse(BaseModel):
     route: str
     confidence: float
     decision: Decision
-    message_id: str | None = None  # Step 5 fills this
+    message_id: str | None = None  # set by /v1/chat; the audit_log key
     action: dict | None = None  # OTP challenge copied from corebank
     citations: list[dict] = []  # RAG sources, for Ammara's source list
+
+
+class FeedbackRequest(BaseModel):
+    """POST /v1/feedback (contracts §1 and §7.2). Customers rate, agents correct."""
+
+    message_id: str
+    session_id: str | None = None
+    rating: Literal["up", "down"] | None = None
+    # Not "vision": photos are routed by the hard rule, not by the text model.
+    corrected_route: Literal["slm", "rag", "llm", "handoff"] | None = None
+
+    @model_validator(mode="after")
+    def _needs_one(self) -> FeedbackRequest:
+        if self.rating is None and self.corrected_route is None:
+            raise ValueError("send a rating, a corrected_route, or both")
+        return self

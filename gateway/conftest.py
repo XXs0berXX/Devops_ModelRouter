@@ -16,3 +16,5 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 os.environ.setdefault("ROUTER_STUB", "1")
 os.environ.setdefault("BACKENDS_FAKE", "1")
+# No audit database unless a test sets one up (tests/test_audit.py does).
+os.environ.pop("DATABASE_URL", None)
