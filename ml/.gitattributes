@@ -1,0 +1,3 @@
+# DVC hashes the raw bytes of pipeline code and data: keep LF on every OS so
+# dvc.lock is the same on Windows, Linux and CI (core.autocrlf would add CRLF).
+* text=auto eol=lf

@@ -1,4 +1,9 @@
 # Thresholds for the CI quality gate (scripts/quality_gate.py). Owned by Rejaa.
 min_macro_f1: 0.85            # absolute floor for the router's macro-F1
-max_drop_vs_production: 0.0   # challenger may not be worse than Production by more than this
+# Challenger may be worse than Production by at most this much. Not 0.0: on the ~820-row
+# test split a paired bootstrap of the macro-F1 difference between two retrains has a
+# 95% CI of about +-0.012 (see ml/README.md), so 0.0 rejected retrains on noise
+# alone, with correct and wrong labels alike. retrain.py adds a behaviour check that
+# does tell those apart (challenger must pass every behaviour.py case Production passes).
+max_drop_vs_production: 0.01
 min_auto_route_precision: 0.95  # auto-routed messages must be right >= 95% of the time
