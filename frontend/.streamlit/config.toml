@@ -1,0 +1,39 @@
+# Rahbar Bank look: warm light background with navy, sand, slate and mist
+# (frontend/app/theme.py has the same palette for the CSS). Server settings
+# (port, address, headless) come from the Dockerfile's STREAMLIT_* variables.
+
+[server]
+# Serves frontend/static/ at /app/static/: the bundled Inter font, so the
+# browser never fetches fonts from a third party.
+enableStaticServing = true
+
+[client]
+toolbarMode = "minimal"
+
+[theme]
+base = "light"
+primaryColor = "#BC9A78"
+backgroundColor = "#F5F4F1"
+secondaryBackgroundColor = "#FFFFFF"
+textColor = "#1E2130"
+linkColor = "#3D4A5E"
+borderColor = "#E2DFD8"
+font = "Inter, sans-serif"
+headingFont = "Inter, sans-serif"
+headingFontWeights = 600
+baseFontWeight = 400
+baseFontSize = 17
+baseRadius = "14px"
+buttonRadius = "full"
+showWidgetBorder = true
+
+[[theme.fontFaces]]
+family = "Inter"
+url = "app/static/fonts/InterVariable.woff2"
+weight = "100 900"
+style = "normal"
+
+[theme.sidebar]
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#F5F4F1"
+borderColor = "#E2DFD8"
