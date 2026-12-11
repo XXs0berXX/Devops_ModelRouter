@@ -1,0 +1,6 @@
+# Drift report only (not installed into any image). Evidently 0.7 breaks on pandas 3.
+evidently==0.7.23
+pandas>=2.2,<3
+numpy>=2.0
+sqlalchemy>=2.0,<2.1       # same range as ml/requirements.txt
+psycopg[binary]>=3.2       # audit_log in Postgres

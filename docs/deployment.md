@@ -143,3 +143,15 @@ Elastic IP stays, so the domain and certificate keep working after a restart.
 
 Until `ml/Dockerfile` and those scripts exist, the workflow exits successfully with a
 notice.
+
+## Drift report workflow (Ammara)
+
+`.github/workflows/drift.yml` (manual, plus daily at 02:30 PKT) runs
+`deploy/scripts/drift.sh` on the VM via SSH. It runs the one-off `drift` service
+(profile `drift`, image `evidently` built from `monitoring/evidently/`) on the internal
+network. The job reads the gateway's `audit_log` from Postgres, compares it with the
+router's training reference, and writes the result to the `drift-reports` volume. The
+frontend mounts that volume read-only at `/drift` and shows it on Admin > Drift.
+
+Until the gateway creates `audit_log`, the job records "nothing to compare yet" and
+exits successfully. Details: `monitoring/README.md`.

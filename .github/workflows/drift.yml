@@ -1,0 +1,70 @@
+# Drift report (Ammara, monitoring): compares recent traffic in the gateway's audit_log
+# with the router's training reference, using Evidently. Runs on the VM inside the
+# isolated network, so customer data never leaves the bank. The result shows on the
+# Admin page (Drift tab). It explains drift; ml/detect.py (retrain.yml) still decides
+# whether to retrain.
+name: Drift report
+
+on:
+  workflow_dispatch:
+    inputs:
+      since_days:
+        description: "Days of traffic to compare with the training reference"
+        default: "7"
+  schedule:
+    - cron: "30 21 * * *" # daily 02:30 PKT, after the 02:00 retrain check
+
+concurrency:
+  group: drift
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  drift:
+    name: Drift report
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment: production
+    env:
+      SINCE_DAYS: ${{ inputs.since_days || '7' }}
+    steps:
+      - name: Check input
+        run: '[[ "$SINCE_DAYS" =~ ^[0-9]+$ ]] || { echo "since_days must be a number"; exit 2; }'
+
+      - name: Set up SSH
+        env:
+          VM_SSH_KEY: ${{ secrets.VM_SSH_KEY }}
+          VM_KNOWN_HOSTS: ${{ secrets.VM_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$VM_SSH_KEY" > ~/.ssh/id_ed25519 && chmod 600 ~/.ssh/id_ed25519
+          printf '%s\n' "$VM_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          cat >> ~/.ssh/config <<CFG
+          Host vm
+            HostName ${{ secrets.VM_HOST }}
+            User ${{ vars.VM_USER }}
+            IdentityFile ~/.ssh/id_ed25519
+            StrictHostKeyChecking yes
+          CFG
+
+      - name: Run the drift report on the VM
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | \
+            ssh vm "docker login ghcr.io -u ${{ github.actor }} --password-stdin" >/dev/null || true
+          ssh vm "bash /opt/modelroute/current/deploy/scripts/drift.sh --since-days $SINCE_DAYS" \
+            | tee drift.log
+          ssh vm "docker logout ghcr.io" >/dev/null 2>&1 || true
+
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo "### Drift report (last $SINCE_DAYS days)"
+            echo '```'
+            tail -n 20 drift.log 2>/dev/null || echo "no output"
+            echo '```'
+            echo "Full report: Admin page, Drift tab."
+          } >> "$GITHUB_STEP_SUMMARY"
