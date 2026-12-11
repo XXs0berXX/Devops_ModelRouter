@@ -18,10 +18,15 @@
 		-Server
 	}
 
-	# Gateway API (OpenAI-style + ModelRoute endpoints)
-	@api path /v1/* /health /docs /openapi.json
+	# Public customer API only. The agent/admin console endpoints (/v1/audit,
+	# /v1/handoffs, /v1/models, /v1/policy) hold the audit trail and are used by the
+	# Streamlit app over the internal network, so they are not exposed here.
+	@api path /v1/chat /v1/feedback /v1/route/explain /health /docs /openapi.json
 	handle @api {
 		reverse_proxy gateway:8000
+	}
+	handle /v1/* {
+		respond "Not found" 404
 	}
 
 	# Grafana compliance dashboard

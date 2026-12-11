@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import os
 
 from backends import BackendError, BackendRequest, BackendResponse, get_backend
 
@@ -20,8 +21,15 @@ ROUTES = ("slm", "rag", "vision", "llm")
 FALLBACK = {"llm": "slm", "rag": "slm", "slm": "handoff", "vision": "handoff"}
 
 # Generous because Ollama loads one model at a time: a text->photo switch
-# costs a model load of several seconds on the VM.
-TIMEOUTS = {"slm": 30, "rag": 30, "vision": 60, "llm": 30}
+# costs a model load of several seconds on the VM. Vision on the CPU-only VM takes
+# about 60-70 s per photo (model load + ~29 s image decode + generation), so it gets
+# 150 s by default; override with VISION_TIMEOUT_SECONDS.
+TIMEOUTS = {
+    "slm": 30,
+    "rag": 30,
+    "vision": float(os.getenv("VISION_TIMEOUT_SECONDS", "150")),
+    "llm": 30,
+}
 
 _backends: dict[str, object] = {}
 
