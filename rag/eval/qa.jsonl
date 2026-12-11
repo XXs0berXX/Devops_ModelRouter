@@ -1,0 +1,30 @@
+{"question": "What is the annual fee on the Classic debit card?", "doc_id": "schedule-of-charges", "section": "Debit cards", "answer_contains": ["2,500"]}
+{"question": "How much does a replacement Platinum card cost?", "doc_id": "schedule-of-charges", "section": "Debit cards", "answer_contains": ["2,500"]}
+{"question": "Is there a charge for withdrawing cash from another bank's ATM?", "doc_id": "schedule-of-charges", "section": "ATM charges", "answer_contains": ["23.44"]}
+{"question": "What do you charge for ATM withdrawals abroad?", "doc_id": "schedule-of-charges", "section": "ATM charges", "answer_contains": ["3%", "600"]}
+{"question": "Are Raast transfers free?", "doc_id": "schedule-of-charges", "section": "Funds transfers", "answer_contains": ["free"]}
+{"question": "How much is the IBFT fee if I send more than 25,000 in a month?", "doc_id": "schedule-of-charges", "section": "Funds transfers", "answer_contains": ["0.1%", "200"]}
+{"question": "What is the minimum balance to avoid the fee on a current account?", "doc_id": "schedule-of-charges", "section": "Account maintenance", "answer_contains": ["25,000"]}
+{"question": "How much does a cheque book cost?", "doc_id": "schedule-of-charges", "section": "Cheques and statements", "answer_contains": ["500"]}
+{"question": "What is the charge for SMS alerts?", "doc_id": "schedule-of-charges", "section": "SMS alerts and digital banking", "answer_contains": ["120"]}
+{"question": "Do you charge for filing a complaint?", "doc_id": "schedule-of-charges", "section": "Complaint-related charges", "answer_contains": ["No charge|free"]}
+{"question": "What is the daily ATM cash limit on the Gold card?", "doc_id": "debit-card-terms", "section": "Card types and daily limits", "answer_contains": ["100,000"]}
+{"question": "Can I use my PayPak card abroad?", "doc_id": "debit-card-terms", "section": "International and online use", "answer_contains": ["Pakistan"]}
+{"question": "How do I activate my new debit card?", "doc_id": "debit-card-terms", "section": "Activating a new card", "answer_contains": ["Activate", "ATM"]}
+{"question": "My card was stolen and I blocked it. Can I unblock it now?", "doc_id": "debit-card-terms", "section": "Lost, stolen or damaged cards", "answer_contains": ["never|cannot be unblocked|can't be unblocked|can not be unblocked"]}
+{"question": "How long does a replacement card take to arrive?", "doc_id": "debit-card-terms", "section": "Lost, stolen or damaged cards", "answer_contains": ["7 working days"]}
+{"question": "What happens if I enter the wrong PIN three times?", "doc_id": "debit-card-terms", "section": "PIN and OTP safety", "answer_contains": ["24 hours"]}
+{"question": "What profit rate does the savings account pay?", "doc_id": "account-terms", "section": "Rahbar Savings Account", "answer_contains": ["9.5%"]}
+{"question": "What documents do I need to open an Asaan account?", "doc_id": "account-terms", "section": "Rahbar Asaan Account", "answer_contains": ["CNIC"]}
+{"question": "When does my account become dormant?", "doc_id": "account-terms", "section": "Dormant accounts", "answer_contains": ["12 months"]}
+{"question": "How can I change my address with the bank?", "doc_id": "account-terms", "section": "Updating your address", "answer_contains": ["utility bill", "CNIC"]}
+{"question": "What is the daily limit for transfers in the app?", "doc_id": "transfers-and-digital-banking", "section": "Daily transfer limits", "answer_contains": ["500,000"]}
+{"question": "How long is an OTP valid?", "doc_id": "transfers-and-digital-banking", "section": "OTP confirmation", "answer_contains": ["5 minutes"]}
+{"question": "My transfer failed, when will I get the money back?", "doc_id": "transfers-and-digital-banking", "section": "Transfer status", "answer_contains": ["1 working day", "3 working days"]}
+{"question": "I sent money to the wrong account, can you reverse it?", "doc_id": "transfers-and-digital-banking", "section": "Wrong account or wrong amount", "answer_contains": ["5 to 15 working days"]}
+{"question": "The ATM didn't give me cash but my account was debited. How long for the refund?", "doc_id": "complaints-and-disputes", "section": "ATM cash not dispensed", "answer_contains": ["2 working days", "10 working days"]}
+{"question": "How long does it take to resolve a complaint?", "doc_id": "complaints-and-disputes", "section": "Resolution timelines", "answer_contains": ["10 working days"]}
+{"question": "Who can I escalate to if I'm unhappy with how my complaint was handled?", "doc_id": "complaints-and-disputes", "section": "Escalation", "answer_contains": ["Banking Mohtasib"]}
+{"question": "How does the Islamic savings account earn profit?", "doc_id": "islamic-banking", "section": "Rahbar Islamic Savings Account (Mudarabah)", "answer_contains": ["Mudarabah"]}
+{"question": "What down payment do I need for Islamic car financing?", "doc_id": "islamic-banking", "section": "Car financing (Ijarah)", "answer_contains": ["30%"]}
+{"question": "Does Rahbar Islamic charge a penalty for late payment?", "doc_id": "islamic-banking", "section": "Late payment", "answer_contains": ["charity"]}
