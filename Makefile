@@ -116,6 +116,19 @@ eval-vision: $(VENV)/.done ## Vision eval: field accuracy on 20 synthetic images
 bench: $(VENV)/.done ## Ollama speed + quality on this machine
 	$(LOCAL_MODELS) $(BIN)/python backends/eval/bench_ollama.py
 
+# ---------------------------------------------------------------- load test (Ammara)
+.PHONY: load
+LOAD_HOST ?= http://localhost:8000
+LOAD_USERS ?= 20
+LOAD_TIME ?= 2m
+
+load: $(VENV)/.done ## Load test /v1/chat, p95 per route (tests/load/README.md; ask before a VM run)
+	$(BIN)/pip install -q -r tests/load/requirements.txt
+	mkdir -p tests/load/results
+	$(BIN)/locust -f tests/load/locustfile.py --headless --only-summary \
+		-u $(LOAD_USERS) -r 5 -t $(LOAD_TIME) --host $(LOAD_HOST) \
+		--csv tests/load/results/run --html tests/load/results/report.html
+
 smoke: ## Smoke test a running stack (BASE_URL=https://... make smoke)
 	bash scripts/smoke_test.sh $${BASE_URL:-http://localhost:8000}
 
