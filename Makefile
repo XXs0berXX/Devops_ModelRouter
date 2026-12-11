@@ -11,7 +11,7 @@ DEV     := $(COMPOSE) -f deploy/docker-compose.dev.yml
 SERVICES := corebank gateway frontend
 
 .PHONY: help setup lint fmt test test-corebank redteam quality-gate env dev up down logs ps \
-        build models seed net-test smoke clean
+        build models seed net-test smoke clean dev-lite
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | \
@@ -44,7 +44,7 @@ fmt: $(VENV)/.done ## Auto-fix lint issues and format
 
 # Each service is its own Python project (each has an `app` package), so tests run
 # per service directory.
-TEST_DIRS := $(foreach d,corebank gateway router backends,$(if $(wildcard $(d)/tests),$(d)))
+TEST_DIRS := $(foreach d,corebank gateway router backends frontend,$(if $(wildcard $(d)/tests),$(d)))
 
 test: $(VENV)/.done ## Unit + integration tests (cloud LLM mocked)
 	@set -e; for d in $(TEST_DIRS); do echo "== $$d"; (cd $$d && ../$(BIN)/pytest); done
@@ -69,6 +69,12 @@ env: deploy/.env ## Create deploy/.env from the example
 dev: deploy/.env ## Run the full stack locally (ports on localhost, no TLS)
 	$(DEV) up -d --build
 	@echo "Frontend http://localhost:8501  Gateway http://localhost:8000  Corebank http://localhost:8100/docs"
+
+# No ollama / chromadb / mlflow: fits an 8 GB laptop. postgres, redis and egress-proxy
+# start too, because the gateway depends on them. Run Streamlit from the venv (frontend/README.md).
+dev-lite: deploy/.env ## Lighter local stack: corebank, gateway, prometheus, grafana
+	$(DEV) up -d --build corebank gateway prometheus grafana
+	@echo "Gateway http://localhost:8000  Corebank http://localhost:8100/docs  Grafana http://localhost:3000/grafana/"
 
 up: deploy/.env ## Run the production stack (Caddy + HTTPS)
 	$(COMPOSE) up -d

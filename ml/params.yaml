@@ -1,0 +1,85 @@
+seed: 42
+
+data:
+  banking77_url_train: https://raw.githubusercontent.com/PolyAI-LDN/task-specific-datasets/master/banking_data/train.csv
+  banking77_url_test: https://raw.githubusercontent.com/PolyAI-LDN/task-specific-datasets/master/banking_data/test.csv
+  banking77_per_intent: 40   # 77 x 40 = 3,080 rows, plan target is 3-4k in total; null = all 13k
+  cfpb_n: 0            # CFPB complaints to use; 0 = disabled (hurt the team test set, see README)
+  clinc_per_intent: 40 # CLINC150 rows per mapped banking intent (route_map.py); 0 = off
+  clinc_oos_n: 150     # CLINC150 out-of-scope queries -> handoff; 0 = off
+  bitext_per_intent: 40  # Bitext retail-banking rows per mapped intent; 0 = off
+  rag_n: 200           # template RAG questions
+  # handoff_gen = every seed in data/seeds/handoff_seeds.yaml once, in its own wording
+  # Route-neutral chat noise (augment.py, data/seeds/augment.yaml), same odds for every route:
+  augment:
+    affix_rate: 0.3        # greeting prefix and/or polite/urgent suffix
+    lower_rate: 0.15       # all lower case
+    drop_punct_rate: 0.15  # punctuation removed
+  min_chars: 1         # handoff has real one-word messages like "hi" and "?"
+  max_chars: 400
+
+split:
+  val_size: 0.15
+  test_size: 0.15
+
+train:
+  # Candidates that can be deployed: the gateway only needs scikit-learn to load them.
+  # The first one is what CI trains for the quality gate: keep the usual winner first.
+  candidates: [tfidf_wordchar_lr, tfidf_char_lr]
+  # Experiments for the MLflow comparison (python train.py --only <name>, one per run).
+  # embed_lr needs sentence-transformers, tfidf_lgbm needs lightgbm, in the gateway too.
+  experimental: [embed_lr, tfidf_lgbm]
+  # tau = lowest threshold where 5-fold out-of-fold auto-routed precision on train+val
+  # >= target_precision + tau_margin (headroom so it still holds on unseen data)
+  target_precision: 0.95
+  tau_margin: 0.01
+  min_tau: 0.50            # never auto-route below this, even if precision allows it
+  cv_folds: 5              # model choice, tau and calibration all use this many folds
+  calibrate: false         # deploy the sigmoid-calibrated variant (both are always logged)
+  n_jobs: 4                # parallel CV fits (embed_lr always uses 1)
+  lr:                      # LogisticRegression for the tfidf_* candidates (tune_lr.py)
+    C: 20.0                # tune_lr.py: best 5-fold CV macro-F1, C {1,2,5,10,20,50} x {balanced, none}
+    class_weight: balanced   # or none
+  # embed_lr: an English model, small batches and no calibrated variant, so it fits in
+  # laptop memory. For the later Roman Urdu work, use
+  # sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2 (~470 MB) instead.
+  embed:
+    model_name: sentence-transformers/all-MiniLM-L6-v2   # ~90 MB
+    batch_size: 16
+  uncalibrated_only: [embed_lr]
+
+detect:                    # detect.py: when should the VM retrain?
+  days: 14                 # look back this far
+  window: 200              # last N agent-reviewed messages for online accuracy
+  min_reviewed: 30         # judge accuracy only with at least this many
+  min_accuracy: 0.85       # absolute floor: retrain below this online accuracy
+  max_accuracy_drop: 0.05  # retrain if online accuracy falls more than this below the
+                           # @production baseline (ref_accuracy tag, set at registration)
+  traffic_window: 1000     # last N messages for the confidence checks
+  min_traffic: 100         # judge drift only with at least this many
+  max_below_tau_increase: 0.10   # retrain if the below-tau rate rises more than this
+  max_confidence_drop: 0.05      # retrain if mean confidence falls more than this
+
+promote:                   # promote.py (demo settings)
+  min_labelled: 100        # labelled shadow messages needed before deciding
+  min_gain: 0.0            # challenger accuracy must be >= production + this
+  # Recommended production setting: 100 shadow messages cannot show a significant
+  # difference (demo: 0.700 vs 0.680 = 2 messages, CI lower bound 0.000, McNemar p 0.5).
+  # Live:
+  #   min_labelled: 400        # 300-500
+  #   and promote only if the reported difference_ci95 lower bound is > 0
+  #   (promote.py reports it and "significant"; the decision rule does not enforce it)
+
+retrain:                   # retrain.py
+  # An agent label that disagrees with what @production would have auto-routed (another
+  # route with confidence >= this) goes to data/feedback/review_<time>.csv for a second
+  # check, not training. "tau" = production's own tau (same principle as behaviour rule
+  # (b)); a number = fixed threshold; null = off. Demo: 0.9 held 81/112 wrong labels
+  # (1/32 right ones), tau 0.76 held 95/112 (3/32).
+  screen_confidence: tau
+
+# CI gate thresholds are in quality_gate.yaml (read by scripts/quality_gate.py and retrain.py).
+
+mlflow:
+  experiment: modelroute-router
+  model_name: modelroute-router

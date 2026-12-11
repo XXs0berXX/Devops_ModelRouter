@@ -1,0 +1,5 @@
+# Route-neutral chat noise, applied by augment.py (in label.py) with the same probability
+# to rows from EVERY route. These used to be added to handoff rows only, which taught the
+# model that a greeting, "please", "asap" or "!!" means handoff. "" = no affix.
+prefixes: ["", "", "", "Hi, ", "Hello. ", "Excuse me, ", "Listen, ", "Assalam o Alaikum, ", "Sir, ", "Dear Rahbar Bank, "]
+suffixes: ["", "", "", " now", " please", " immediately", "!!", " asap", " please help", " urgently"]

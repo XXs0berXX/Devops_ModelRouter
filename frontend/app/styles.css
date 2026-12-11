@@ -1,0 +1,300 @@
+/* Rahbar Bank chat, light theme. Palette in app/theme.py and .streamlit/config.toml.
+   Selectors use keyed containers (.st-key-...) wherever possible, so they don't
+   depend on Streamlit's internal markup. */
+
+:root {
+  --paper: #F5F4F1;
+  --sidebar: #FFFFFF;
+  --surface: #FFFFFF;
+  --ink: #1E2130;
+  --slate: #3D4A5E;
+  --sand: #BC9A78;
+  --accent: #3D4A5E;  /* slate: text accent (wordmark, chips) */
+  --sand-tint: rgba(188, 154, 120, 0.16);
+  --mist: #5F6F76;
+  --mist-fill: #8A9BA2;
+  --line: rgba(30, 33, 48, 0.12);
+}
+
+/* ---------------------------------------------------------------- page chrome */
+[data-testid="stHeader"] { background: transparent; }
+[data-testid="stDecoration"], footer { display: none; }
+/* Wide layout, capped so lines stay readable on big screens. */
+[data-testid="stMainBlockContainer"],
+[data-testid="stBottomBlockContainer"] {
+  max-width: 1180px; margin: 0 auto;
+  padding-left: 3.5rem; padding-right: 3.5rem;
+}
+[data-testid="stMainBlockContainer"] { padding-top: 3rem; padding-bottom: 6rem; }
+@media (max-width: 900px) {
+  [data-testid="stMainBlockContainer"],
+  [data-testid="stBottomBlockContainer"] { padding-left: 1.25rem; padding-right: 1.25rem; }
+}
+
+/* ---------------------------------------------------------------- sidebar */
+/* Streamlit reserves a header strip for the collapse button above the sidebar
+   content. Float it over the top-right corner instead, so the brand sits at the top. */
+[data-testid="stSidebarHeader"] {
+  position: absolute; top: 0; right: 0; z-index: 2;
+  height: auto; padding: 1.1rem 0.75rem 0 0; margin: 0;
+}
+[data-testid="stSidebarUserContent"] { padding-top: 1.6rem; }
+
+.brand { display: flex; flex-direction: column; gap: 4px; margin: 0 0 10px 4px; }
+.brand .wordmark {
+  font-size: 1.5rem; font-weight: 600; letter-spacing: -0.02em;
+  color: var(--accent); line-height: 1.1;
+}
+.brand .tag { font-size: 0.85rem; color: var(--mist); }
+
+.pill {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 0.75rem; color: var(--ink); background: var(--sand-tint);
+  border: 1px solid rgba(188, 154, 120, 0.55); border-radius: 999px; padding: 2px 10px;
+}
+.pill::before {
+  content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--sand);
+}
+
+/* Account menu pinned to the bottom-left. `width: auto` matters: Streamlit gives
+   containers width:100%, which would ignore `right` and push the box off-centre.
+   If Streamlit's sidebar markup changes, it falls back to the end of the sidebar. */
+[data-testid="stSidebarContent"] { position: relative; }
+[data-testid="stSidebarUserContent"] { padding-bottom: 6rem; }
+.st-key-account {
+  position: absolute; left: 1.25rem; right: 1.25rem; bottom: 1.25rem;
+  width: auto !important;
+  border-top: 1px solid var(--line); padding-top: 0.9rem;
+}
+.st-key-account button { justify-content: center; background: var(--paper); border-color: var(--line); }
+
+/* ---------------------------------------------------------------- messages */
+/* User: slate bubble on the right. The bubble is our own element, so its padding
+   is not squeezed by Streamlit's container spacing. */
+.bubble-user {
+  width: fit-content;
+  max-width: 75%;
+  margin-left: auto;
+  background: var(--slate);
+  color: var(--paper);
+  border-radius: 18px 18px 4px 18px;
+  padding: 10px 16px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+[class*="st-key-msg-user-"] { margin: 10px 0 8px; }
+
+/* Bot: plain text on the left, with a sand "R" monogram. */
+[class*="st-key-msg-bot-"],
+[class*="st-key-msg-error-"],
+.st-key-msg-thinking {
+  position: relative;
+  padding-left: 44px;
+  margin: 8px 0 20px;
+}
+[class*="st-key-msg-bot-"]::before,
+[class*="st-key-msg-error-"]::before,
+.st-key-msg-thinking::before {
+  content: "R";
+  position: absolute; left: 0; top: 0;
+  width: 28px; height: 28px; border-radius: 50%;
+  background: var(--sand); color: var(--surface);
+  font-weight: 600; font-size: 15px; line-height: 27px; text-align: center;
+}
+[class*="st-key-msg-error-"] [data-testid="stMarkdownContainer"] {
+  color: var(--mist);
+  border: 1px solid var(--line); border-radius: 14px; padding: 8px 14px;
+}
+[class*="st-key-msg-bot-"] [data-testid="stExpander"] details {
+  border-color: var(--line); background: var(--surface);
+}
+[class*="st-key-msg-bot-"] [data-testid="stExpander"] summary { font-size: 0.85rem; color: var(--mist); }
+
+/* "Why this route": compact two-column list. */
+.why {
+  display: grid; grid-template-columns: max-content 1fr; gap: 6px 18px;
+  margin: 0; font-size: 0.85rem;
+}
+.why dt { color: var(--mist); }
+.why dd { margin: 0; color: var(--ink); overflow-wrap: anywhere; }
+.why .na { color: var(--mist); opacity: 0.7; }
+.why-src { margin: 10px 0 0; font-size: 0.75rem; color: var(--mist); }
+
+/* ---------------------------------------------------------------- thinking dots */
+.dots { display: inline-flex; gap: 6px; padding: 10px 0 4px; }
+.dots span {
+  width: 7px; height: 7px; border-radius: 50%; background: var(--sand);
+  animation: dot 1.2s infinite ease-in-out;
+}
+.dots span:nth-child(2) { animation-delay: 0.15s; }
+.dots span:nth-child(3) { animation-delay: 0.3s; }
+@keyframes dot {
+  0%, 80%, 100% { opacity: 0.25; transform: scale(0.8); }
+  40% { opacity: 1; transform: scale(1); }
+}
+
+/* ---------------------------------------------------------------- route trail */
+.rt { margin-top: 6px; font-size: 0.8rem; color: var(--mist); }
+.rt-steps { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.rt-step {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 3px 10px; border-radius: 999px;
+  background: var(--surface); border: 1px solid var(--line); color: var(--ink);
+}
+.rt-step.off { opacity: 0.5; border-style: dashed; background: transparent; color: var(--mist); }
+.rt-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--sand); }
+.rt-step.off .rt-dot { background: var(--mist-fill); }
+.rt-line { width: 14px; height: 1px; background: var(--line); }
+.rt-chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 4px 12px; border-radius: 999px; font-weight: 600;
+  color: var(--ink); background: var(--sand-tint);
+  border: 1px solid rgba(188, 154, 120, 0.6);
+}
+.rt-chip svg { width: 14px; height: 14px; }
+.rt-chip .rt-place { font-weight: 400; opacity: 0.85; }
+.rt-chip.rt-llm { color: var(--ink); background: rgba(138, 155, 162, 0.18); border-color: rgba(95, 111, 118, 0.45); }
+.rt-chip.rt-handoff { color: var(--ink); background: var(--surface); border-color: rgba(30, 33, 48, 0.3); }
+
+.rt-conf { display: flex; align-items: center; gap: 10px; margin: 10px 0 18px; max-width: 380px; }
+.rt-label { white-space: nowrap; }
+.rt-bar { position: relative; flex: 1; height: 6px; border-radius: 999px; background: var(--line); }
+.rt-fill {
+  height: 100%; width: var(--w); border-radius: inherit;
+  background: linear-gradient(90deg, rgba(188, 154, 120, 0.55), var(--sand));
+}
+.rt-fill.low { background: var(--mist-fill); }
+.rt-tick { position: absolute; top: -4px; bottom: -4px; width: 2px; border-radius: 1px; background: var(--ink); opacity: 0.6; }
+.rt-tick span {
+  position: absolute; top: 14px; left: 50%; transform: translateX(-50%);
+  font-size: 0.68rem; white-space: nowrap; color: var(--mist);
+}
+.rt-pct { min-width: 3.2ch; text-align: right; color: var(--ink); font-variant-numeric: tabular-nums; }
+
+/* Newest reply only: steps light up in turn, then the bar fills and the chip glows. */
+.rt-anim .rt-step, .rt-anim .rt-line, .rt-anim .rt-chip {
+  opacity: 0;
+  animation: rt-in 0.35s ease-out forwards;
+  animation-delay: calc(var(--i) * 120ms);
+}
+.rt-anim .rt-step.off { animation-name: rt-in-off; }
+.rt-anim .rt-chip {
+  animation: rt-in 0.35s ease-out forwards, rt-glow 1.4s ease-out forwards;
+  animation-delay: calc(var(--i) * 120ms), calc(var(--i) * 120ms + 200ms);
+}
+.rt-anim .rt-fill { width: 0; animation: rt-fill 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) 0.55s forwards; }
+@keyframes rt-in { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+@keyframes rt-in-off { from { opacity: 0; } to { opacity: 0.5; } }
+@keyframes rt-fill { from { width: 0; } to { width: var(--w); } }
+@keyframes rt-glow {
+  0% { box-shadow: 0 0 0 0 rgba(188, 154, 120, 0.6); }
+  100% { box-shadow: 0 0 0 10px rgba(188, 154, 120, 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dots span, .rt-anim .rt-step, .rt-anim .rt-line, .rt-anim .rt-chip, .rt-anim .rt-fill { animation: none; }
+  .rt-anim .rt-step, .rt-anim .rt-line, .rt-anim .rt-chip { opacity: 1; }
+  .rt-anim .rt-step.off { opacity: 0.5; }
+  .rt-anim .rt-fill { width: var(--w); }
+}
+
+/* ---------------------------------------------------------------- empty state */
+.hello { text-align: center; margin: 12vh 0 28px; }
+.hello svg { width: 26px; height: 26px; color: var(--sand); }
+.hello h2 { font-size: 2.3rem; font-weight: 600; letter-spacing: -0.02em; margin: 10px 0 4px; padding: 0; color: var(--ink); }
+.hello p { color: var(--mist); font-size: 1.05rem; margin: 0; }
+.st-key-suggestions button {
+  justify-content: flex-start; text-align: left;
+  background: var(--surface); border-color: var(--line); border-radius: 14px;
+  padding: 14px 18px; color: var(--ink);
+}
+.st-key-suggestions button:hover { border-color: var(--sand); color: var(--accent); }
+
+/* ---------------------------------------------------------------- chat input */
+[data-testid="stChatInput"] > div {
+  border-radius: 999px; border-color: var(--line); background: var(--surface);
+  box-shadow: 0 2px 10px rgba(30, 33, 48, 0.06);
+}
+[data-testid="stChatInput"] textarea::placeholder { color: var(--mist); }
+
+/* ---------------------------------------------------------------- photos */
+/* The container is a flex column: push the photo's wrapper to the right edge. */
+[class*="st-key-msg-user-"] [data-testid="stElementContainer"]:has(img) {
+  align-self: flex-end; display: flex; justify-content: flex-end;
+}
+[class*="st-key-msg-user-"] [data-testid="stImage"],
+[class*="st-key-msg-user-"] [data-testid="stImageContainer"] { margin-left: auto; }
+[class*="st-key-msg-user-"] img { border-radius: 14px; border: 1px solid var(--line); }
+
+/* ---------------------------------------------------------------- feedback */
+[class*="st-key-fb-"] { gap: 2px; margin-top: -4px; }
+[class*="st-key-fb-"] button { color: var(--mist); padding: 2px 6px; min-height: 0; }
+[class*="st-key-fb-"] button:hover:not(:disabled) { color: var(--ink); }
+[class*="st-key-fb-"] [data-testid="stCaptionContainer"] { margin-left: 6px; }
+
+/* ---------------------------------------------------------------- OTP */
+[class*="st-key-otp-"] {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--sand);
+  border-radius: 14px;
+  padding: 12px 16px;
+  margin: 8px 0 4px;
+}
+[class*="st-key-otp-"] input {
+  font-variant-numeric: tabular-nums; letter-spacing: 0.35em; font-size: 1.05rem;
+  max-width: 11rem;
+}
+.sms { font-size: 0.85rem; padding: 4px 0; border-bottom: 1px solid var(--line); }
+.sms:last-child { border-bottom: none; }
+.sms span { display: block; font-size: 0.72rem; color: var(--mist); }
+
+/* ---------------------------------------------------------------- sidebar links */
+.st-key-nav { gap: 4px; margin-top: 14px; }
+.st-key-nav [data-testid="stPageLink-NavLink"] { padding: 8px 12px; border-radius: 10px; }
+.st-key-nav [data-testid="stPageLink-NavLink"] p { font-size: 0.98rem; }
+.st-key-nav [data-testid="stCaptionContainer"] {
+  margin: 18px 0 2px 12px; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em;
+}
+
+/* ---------------------------------------------------------------- staff pages */
+.page-head { margin-bottom: 8px; }
+.page-head h1 { font-size: 2.1rem; font-weight: 600; letter-spacing: -0.02em; margin: 0; padding: 0; color: var(--ink); }
+.page-head p { color: var(--mist); font-size: 1.05rem; margin: 6px 0 12px; }
+
+/* Tabs: larger labels, more air below. */
+[data-testid="stTabs"] [role="tablist"] { gap: 28px; margin-bottom: 18px; }
+[data-testid="stTabs"] [role="tab"] p { font-size: 1.02rem; font-weight: 500; }
+.empty-note {
+  text-align: center; color: var(--mist); padding: 48px 0;
+  border: 1px dashed var(--line); border-radius: 14px;
+}
+.rt-chip.small { padding: 1px 8px; font-size: 0.72rem; font-weight: 500; }
+.rt-chip.small svg { width: 12px; height: 12px; }
+
+/* Handoff cards */
+[class*="st-key-handoff-"] {
+  background: var(--surface); border: 1px solid var(--line); border-radius: 14px;
+  padding: 18px 22px; margin-bottom: 10px;
+}
+.ho-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.ho-meta { color: var(--mist); font-size: 0.88rem; }
+.ho-head .pill { margin-left: auto; }
+.ho-text {
+  margin-top: 12px; padding: 10px 14px; border-left: 3px solid var(--sand);
+  background: var(--paper); border-radius: 0 10px 10px 0;
+}
+.ho-line { display: flex; align-items: center; gap: 10px; font-size: 0.9rem; padding: 4px 0; }
+.ho-line > span:first-child { color: var(--mist); font-size: 0.8rem; min-width: 7.5em; }
+
+/* Admin */
+.st-key-audit-summary, .st-key-policy-metrics { gap: 16px; margin: 10px 0 14px; }
+.st-key-audit-summary [data-testid="stMetric"],
+.st-key-policy-metrics [data-testid="stMetric"] {
+  background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px 20px;
+}
+[data-testid="stMetricLabel"] p { color: var(--mist); font-size: 0.9rem; }
+[data-testid="stMetricValue"] { font-weight: 600; letter-spacing: -0.02em; }
+[data-testid="stDataFrame"] { margin-top: 4px; }
+[data-testid="stDownloadButton"] { margin-top: 8px; }
+[class*="st-key-model-"] { background: var(--surface); }
