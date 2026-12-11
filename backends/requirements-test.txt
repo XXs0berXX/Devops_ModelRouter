@@ -1,0 +1,3 @@
+# Extra deps for backends/tests only (CI installs this file when it exists).
+# The SLM and vision tests run the real mock core-banking app in-process.
+-r ../corebank/requirements.txt
