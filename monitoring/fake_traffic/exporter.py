@@ -63,7 +63,6 @@ BELOW = Counter(
 MODEL_INFO = Gauge(
     "modelroute_router_model_info", "Loaded router models", ["alias", "version", "tau"]
 )
-ACCURACY = Gauge("modelroute_router_online_accuracy", "Accuracy on agent-reviewed messages")
 
 
 def pick(rng: random.Random, weights: dict[str, float]) -> str:
@@ -116,8 +115,6 @@ def main() -> None:
         raise SystemExit(f"FAKE_INCIDENT must be one of {sorted(INCIDENTS)}")
 
     MODEL_INFO.labels("production", "3", str(TAU)).set(1)
-    MODEL_INFO.labels("challenger", "4", "0.78").set(1)
-    accuracy = 0.91
 
     start_http_server(port)
     print(f"fake traffic on :{port}/metrics, {rps} messages/s, {INCIDENTS[incident]}", flush=True)
@@ -125,8 +122,6 @@ def main() -> None:
         # Poisson arrivals: a random number of messages each second.
         for _ in range(sum(rng.random() < rps / 10 for _ in range(10))):
             one_message(rng, incident)
-        accuracy = min(0.98, max(0.8, accuracy + rng.uniform(-0.004, 0.004)))
-        ACCURACY.set(round(accuracy, 3))
         time.sleep(1)
 
 

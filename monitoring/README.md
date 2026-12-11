@@ -88,7 +88,7 @@ firing there. That is expected: on the full stack the gateway is scraped.
   "everything to the cloud". Prices are assumptions typed in the boxes at the top of the
   dashboard, so these panels are labelled as estimates.
 - **Router health** (contract §7.6, proposed): confidence heatmap, share below the 0.76
-  threshold, online accuracy, loaded model versions and τ.
+  threshold, loaded model versions and τ.
 
 Metric names come from `docs/contracts.md` §5 and §7.6. `tests/platform/test_monitoring_config.py`
 fails if the dashboard or the exporter uses a name that isn't in the contract, or in its
