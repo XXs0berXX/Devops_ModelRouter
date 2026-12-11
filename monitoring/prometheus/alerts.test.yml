@@ -1,0 +1,108 @@
+# Unit tests for alerts.yml:  promtool test rules alerts.test.yml
+# (or: docker run --rm -v "$PWD:/w" -w /w --entrypoint promtool prom/prometheus:v3.0.1 \
+#        test rules alerts.test.yml   from monitoring/prometheus/)
+rule_files: [alerts.yml]
+evaluation_interval: 15s
+
+tests:
+  - name: gateway down for 2 minutes fires, a short blip does not
+    interval: 15s
+    input_series:
+      - series: 'up{job="gateway", instance="gateway:8000"}'
+        values: "1 1 0 0 0 0 0 0 0 0 0 0 0 1 0 1"
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: GatewayDown
+        exp_alerts: []
+      - eval_time: 3m
+        alertname: GatewayDown
+        exp_alerts:
+          - exp_labels: { severity: critical, job: gateway, instance: "gateway:8000" }
+            exp_annotations:
+              summary: The gateway is not answering Prometheus
+              description: >-
+                Prometheus could not scrape gateway:8000/metrics for 2 minutes. Customers
+                probably can't chat. Check `docker compose ps gateway` and its logs.
+
+  - name: error spike over 5% for 5 minutes fires, 2% does not
+    interval: 1m
+    input_series:
+      # 100 messages a minute, 10 of them errors (10%)
+      - series: 'modelroute_requests_total{route="slm", outcome="ok"}'
+        values: "0+90x15"
+      - series: 'modelroute_requests_total{route="slm", outcome="error"}'
+        values: "0+10x15"
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: ErrorSpike
+        exp_alerts: []
+      - eval_time: 12m
+        alertname: ErrorSpike
+        exp_alerts:
+          - exp_labels: { severity: warning }
+            exp_annotations:
+              summary: "More than 5% of messages are failing (10%)"
+              description: >-
+                The gateway or a backend has failed more than 5% of messages for 5 minutes.
+                The "Messages per second, by outcome" panel shows when it started.
+
+  - name: error share under 5% does not fire
+    interval: 1m
+    input_series:
+      - series: 'modelroute_requests_total{route="slm", outcome="ok"}'
+        values: "0+98x15"
+      - series: 'modelroute_requests_total{route="slm", outcome="error"}'
+        values: "0+2x15"
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: ErrorSpike
+        exp_alerts: []
+
+  - name: cloud down only when nothing succeeds
+    interval: 1m
+    input_series:
+      # minutes 0-9 healthy, then only errors
+      - series: 'modelroute_cloud_calls_total{provider="groq", outcome="ok"}'
+        values: "0+5x9 45x10"
+      - series: 'modelroute_cloud_calls_total{provider="groq", outcome="error"}'
+        values: "0x9 1+3x10"
+    alert_rule_test:
+      - eval_time: 9m
+        alertname: CloudDown
+        exp_alerts: []
+      - eval_time: 12m  # still some ok calls inside the 5-minute window
+        alertname: CloudDown
+        exp_alerts: []
+      - eval_time: 17m
+        alertname: CloudDown
+        exp_alerts:
+          - exp_labels: { severity: warning }
+            exp_annotations:
+              summary: Every cloud LLM call in the last 5 minutes failed
+              description: >-
+                Calls to the cloud LLM (Groq / Gemini) are failing and none succeeded.
+                Messages on the llm route can't be answered. Check the egress proxy and the
+                provider's status page.
+
+  - name: one blocked leak fires straight away
+    interval: 1m
+    input_series:
+      - series: "modelroute_leak_blocked_total"
+        values: "0 0 0 1 1 1 1 1 1 1 1 1 1"
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: LeakBlocked
+        exp_alerts: []
+      - eval_time: 4m
+        alertname: LeakBlocked
+        exp_alerts:
+          - exp_labels: { severity: critical }
+            exp_annotations:
+              summary: The leak check stopped personal data going to the cloud
+              description: >-
+                A message still had personal data after masking, and the leak check blocked
+                the cloud call. Nothing left the bank, but masking missed something: look up
+                the message in the admin audit log and fix the masking rule.
+      - eval_time: 12m  # clears once 5 minutes pass without a new one
+        alertname: LeakBlocked
+        exp_alerts: []
