@@ -88,6 +88,11 @@ services:
       # Groq retired llama-3.3-70b-versatile (the backends default; chat calls now 404).
       # gpt-oss-120b is the closest available model; tested with masked complaints.
       LLM_MODEL: ${LLM_MODEL:-openai/gpt-oss-120b}
+      # Vision on the CPU-only VM needs ~60-70 s per photo. Every hop must allow more
+      # than that: the gateway's vision timeout, the backends' Ollama client (default
+      # 120 s) and the frontend's call to the gateway (FRONTEND_HTTP_TIMEOUT below).
+      VISION_TIMEOUT_SECONDS: ${VISION_TIMEOUT_SECONDS:-150}
+      OLLAMA_TIMEOUT_SECONDS: "160"
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       # The only way out: through the allow-listing proxy.
       HTTPS_PROXY: http://egress-proxy:3128
@@ -127,6 +132,8 @@ services:
     build: ../frontend
     environment:
       GATEWAY_URL: http://gateway:8000
+      # Longer than the gateway's vision timeout (150 s), so a photo does not error here.
+      FRONTEND_HTTP_TIMEOUT: "170"
       COREBANK_URL: http://corebank:8100
       COREBANK_API_KEY: ${COREBANK_API_KEY}
       DRIFT_DIR: /drift
