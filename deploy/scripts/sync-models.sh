@@ -61,6 +61,7 @@ fi
 
 # ---------------------------------------------------------------- download what is missing
 docker_root=$(docker info --format '{{.DockerRootDir}}' 2>/dev/null || echo /)
+[ -d "$docker_root" ] || docker_root=/  # Docker Desktop: its root dir is inside its own VM
 free_gb=$(df -BG --output=avail "$docker_root" | tail -1 | tr -dc '0-9')
 if [ "$free_gb" -lt "$MIN_FREE_GB" ]; then
   echo "only ${free_gb} GB free on the Docker disk (need ${MIN_FREE_GB}); not downloading: ${missing[*]}"

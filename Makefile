@@ -100,6 +100,22 @@ seed: ## Re-seed the mock bank with fresh synthetic data
 net-test: ## Prove internal containers cannot reach the internet
 	bash tests/network/test_isolation.sh
 
+# ---------------------------------------------------------------- backends (Ali Hamza)
+.PHONY: rag-ingest eval-rag eval-vision bench
+LOCAL_MODELS := OLLAMA_URL=http://localhost:11434 CHROMA_URL=http://localhost:8001
+
+rag-ingest: $(VENV)/.done ## Load rag/docs into ChromaDB (after `make dev` and `make models`)
+	$(LOCAL_MODELS) $(BIN)/python -m backends.rag_ingest --docs rag/docs --reset
+
+eval-rag: $(VENV)/.done ## RAG eval: retrieval hit rate + answer accuracy on 30 pairs
+	$(LOCAL_MODELS) $(BIN)/python backends/eval/eval_rag.py --answers --out backends/eval/report-rag.json
+
+eval-vision: $(VENV)/.done ## Vision eval: field accuracy on 20 synthetic images
+	$(LOCAL_MODELS) $(BIN)/python backends/eval/eval_vision.py
+
+bench: $(VENV)/.done ## Ollama speed + quality on this machine
+	$(LOCAL_MODELS) $(BIN)/python backends/eval/bench_ollama.py
+
 smoke: ## Smoke test a running stack (BASE_URL=https://... make smoke)
 	bash scripts/smoke_test.sh $${BASE_URL:-http://localhost:8000}
 

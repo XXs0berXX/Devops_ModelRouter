@@ -110,7 +110,12 @@ jobs:
           python-version: ${{ env.PYTHON_VERSION }}
           cache: pip
       - name: Install
-        run: pip install -r requirements-dev.txt -r ${{ matrix.dir }}/requirements.txt
+        run: |
+          extra=""
+          if [ -f ${{ matrix.dir }}/requirements-test.txt ]; then
+            extra="-r ${{ matrix.dir }}/requirements-test.txt"
+          fi
+          pip install -r requirements-dev.txt -r ${{ matrix.dir }}/requirements.txt $extra
       - name: Pytest (cloud LLM mocked)
         working-directory: ${{ matrix.dir }}
         run: |
