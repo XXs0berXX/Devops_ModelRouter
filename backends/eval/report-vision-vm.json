@@ -1,0 +1,427 @@
+{
+  "mode": "model+fallback",
+  "field_accuracy": 1.0,
+  "per_field": {
+    "name": 1.0,
+    "address": 1.0,
+    "city": 1.0,
+    "cnic": 1.0,
+    "bill_amount": 1.0,
+    "due_date": 1.0
+  },
+  "docs_all_fields_correct": 20,
+  "n_docs": 20,
+  "mean_secs": 117.15,
+  "rows": [
+    {
+      "file": "id_01.jpg",
+      "source": "qwen2.5vl:3b",
+      "secs": 143.28,
+      "correct": {
+        "name": true,
+        "address": true,
+        "city": true,
+        "cnic": true
+      },
+      "pred": {
+        "doc_type": "cnic",
+        "name": "Ayesha Khan",
+        "cnic": "42101-1234567-2",
+        "address": "Flat 7, Block 4, Clifton",
+        "city": "Karachi",
+        "bill_amount": null,
+        "due_date": null
+      }
+    },
+    {
+      "file": "id_02.jpg",
+      "source": "qwen2.5vl:3b",
+      "secs": 115.64,
+      "correct": {
+        "name": true,
+        "address": true,
+        "city": true,
+        "cnic": true
+      },
+      "pred": {
+        "doc_type": "cnic",
+        "name": "Bilal Ahmed",
+        "cnic": "35202-7654321-3",
+        "address": "House 45, Street 9, Model Town",
+        "city": "Lahore",
+        "bill_amount": null,
+        "due_date": null
+      }
+    },
+    {
+      "file": "id_03.jpg",
+      "source": "qwen2.5vl:3b",
+      "secs": 114.09,
+      "correct": {
+        "name": true,
+        "address": true,
+        "city": true,
+        "cnic": true
+      },
+      "pred": {
+        "doc_type": "cnic",
+        "name": "Fatima Malik",
+        "cnic": "61101-2468024-6",
+        "address": "House 3, Street 22, G-10/2",
+        "city": "Islamabad",
+        "bill_amount": null,
+        "due_date": null
+      }
+    },
+    {
+      "file": "id_04.jpg",
+      "source": "qwen2.5vl:3b",
+      "secs": 115.01,
+      "correct": {
+        "name": true,
+        "address": true,
+        "city": true,
+        "cnic": true
+      },
+      "pred": {
+        "doc_type": "cnic",
+        "name": "Usman Qureshi",
+        "cnic": "42201-5550192-7",
+        "address": "House 88, Phase 5, DHA",
+        "city": "Karachi",
+        "bill_amount": null,
+        "due_date": null
+      }
+    },
+    {
+      "file": "id_05.jpg",
+      "source": "qwen2.5vl:3b",
+      "secs": 114.47,
+      "correct": {
+        "name": true,
+        "address": true,
+        "city": true,
+        "cnic": true
+      },
+      "pred": {
+        "doc_type": "cnic",
+        "name": "Hira Siddiqui",
+        "cnic": "35201-8812230-4",
+        "address": "House 14, Block C, Johar Town",
+        "city": "Lahore",
+        "bill_amount": null,
+        "due_date": null
+      }
+    },
+    {
+      "file": "id_06.jpg",
+      "source": "qwen2.5vl:3b",
+      "secs": 120.75,
+      "correct": {
+        "name": true,
+        "address": true,
+        "city": true,
+        "cnic": true
+      },
+      "pred": {
+        "doc_type": "cnic",
+        "name": "Saad Raza",
+        "cnic": "37405-3321098-1",
+        "address": "House 61, Street 5, Bahria Town Phase 4",
+        "city": "Rawalpindi",
+        "bill_amount": null,
+        "due_date": null
+      }
+    },
+    {
+      "file": "id_07.jpg",
+      "source": "qwen2.5vl:3b",
+      "secs": 118.48,
+      "correct": {
+        "name": true,
+        "address": true,
+        "city": true,
+        "cnic": true
+      },
+      "pred": {
+        "doc_type": "cnic",
+        "name": "Maryam Iqbal",
+        "cnic": "42301-6678341-8",
+        "address": "Flat 302, Saima Arcade, North Nazimabad",
+        "city": "Karachi",
+        "bill_amount": null,
+        "due_date": null
+      }
+    },
+    {
+      "file": "id_08.jpg",
+      "source": "qwen2.5vl:3b",
+      "secs": 114.28,
+      "correct": {
+        "name": true,
+        "address": true,
+        "city": true,
+        "cnic": true
+      },
+      "pred": {
+        "doc_type": "cnic",
+        "name": "Hamza Butt",
+        "cnic": "34101-4456782-5",
+        "address": "House 9, Satellite Town",
+        "city": "Gujranwala",
+        "bill_amount": null,
+        "due_date": null
+      }
+    },
+    {
+      "file": "id_09.jpg",
+      "source": "qwen2.5vl:3b",
+      "secs": 116.13,
+      "correct": {
+        "name": true,
+        "address": true,
+        "city": true,
+        "cnic": true
+      },
+      "pred": {
+        "doc_type": "cnic",
+        "name": "Sana Mirza",
+        "cnic": "17301-9087654-2",
+        "address": "House 27, University Town",
+        "city": "Peshawar",
+        "bill_amount": null,
+        "due_date": null
+      }
+    },
+    {
+      "file": "id_10.jpg",
+      "source": "qwen2.5vl:3b",
+      "secs": 117.64,
+      "correct": {
+        "name": true,
+        "address": true,
+        "city": true,
+        "cnic": true
+      },
+      "pred": {
+        "doc_type": "cnic",
+        "name": "Zain Abbasi",
+        "cnic": "61101-3345120-9",
+        "address": "House 112, Street 40, F-11/1",
+        "city": "Islamabad",
+        "bill_amount": null,
+        "due_date": null
+      }
+    },
+    {
+      "file": "bill_01.jpg",
+      "source": "qwen2.5vl:3b",
+      "secs": 114.36,
+      "correct": {
+        "name": true,
+        "address": true,
+        "city": true,
+        "bill_amount": true,
+        "due_date": true
+      },
+      "pred": {
+        "doc_type": "utility_bill",
+        "name": "Ayesha Khan",
+        "cnic": null,
+        "address": "House 21, Street 3, Block 2, PECHS",
+        "city": "Karachi",
+        "bill_amount": 8450.0,
+        "due_date": "2026-12-24"
+      }
+    },
+    {
+      "file": "bill_02.jpg",
+      "source": "qwen2.5vl:3b",
+      "secs": 113.38,
+      "correct": {
+        "name": true,
+        "address": true,
+        "city": true,
+        "bill_amount": true,
+        "due_date": true
+      },
+      "pred": {
+        "doc_type": "utility_bill",
+        "name": "Bilal Ahmed",
+        "cnic": null,
+        "address": "House 7, Block F, Gulberg III",
+        "city": "Lahore",
+        "bill_amount": 12380.0,
+        "due_date": "2026-12-20"
+      }
+    },
+    {
+      "file": "bill_03.jpg",
+      "source": "qwen2.5vl:3b",
+      "secs": 113.74,
+      "correct": {
+        "name": true,
+        "address": true,
+        "city": true,
+        "bill_amount": true,
+        "due_date": true
+      },
+      "pred": {
+        "doc_type": "utility_bill",
+        "name": "Fatima Malik",
+        "cnic": null,
+        "address": "Flat 5, Sector E-11/3",
+        "city": "Islamabad",
+        "bill_amount": 3920.0,
+        "due_date": "2026-12-18"
+      }
+    },
+    {
+      "file": "bill_04.jpg",
+      "source": "qwen2.5vl:3b",
+      "secs": 114.67,
+      "correct": {
+        "name": true,
+        "address": true,
+        "city": true,
+        "bill_amount": true,
+        "due_date": true
+      },
+      "pred": {
+        "doc_type": "utility_bill",
+        "name": "Usman Qureshi",
+        "cnic": null,
+        "address": "House 88, Phase 5, DHA",
+        "city": "Karachi",
+        "bill_amount": 27615.0,
+        "due_date": "2026-12-22"
+      }
+    },
+    {
+      "file": "bill_05.jpg",
+      "source": "qwen2.5vl:3b",
+      "secs": 118.07,
+      "correct": {
+        "name": true,
+        "address": true,
+        "city": true,
+        "bill_amount": true,
+        "due_date": true
+      },
+      "pred": {
+        "doc_type": "utility_bill",
+        "name": "Hira Siddiqui",
+        "cnic": null,
+        "address": "House 14, Block C, Johar Town",
+        "city": "Lahore",
+        "bill_amount": 6075.0,
+        "due_date": "2026-12-19"
+      }
+    },
+    {
+      "file": "bill_06.jpg",
+      "source": "qwen2.5vl:3b",
+      "secs": 115.8,
+      "correct": {
+        "name": true,
+        "address": true,
+        "city": true,
+        "bill_amount": true,
+        "due_date": true
+      },
+      "pred": {
+        "doc_type": "utility_bill",
+        "name": "Saad Raza",
+        "cnic": null,
+        "address": "House 61, Street 5, Bahria Town Phase 4",
+        "city": "Rawalpindi",
+        "bill_amount": 9810.0,
+        "due_date": "2026-12-26"
+      }
+    },
+    {
+      "file": "bill_07.jpg",
+      "source": "qwen2.5vl:3b",
+      "secs": 114.11,
+      "correct": {
+        "name": true,
+        "address": true,
+        "city": true,
+        "bill_amount": true,
+        "due_date": true
+      },
+      "pred": {
+        "doc_type": "utility_bill",
+        "name": "Maryam Iqbal",
+        "cnic": null,
+        "address": "Flat 302, Saima Arcade, North Nazimabad",
+        "city": "Karachi",
+        "bill_amount": 4460.0,
+        "due_date": "2026-12-21"
+      }
+    },
+    {
+      "file": "bill_08.jpg",
+      "source": "qwen2.5vl:3b",
+      "secs": 114.19,
+      "correct": {
+        "name": true,
+        "address": true,
+        "city": true,
+        "bill_amount": true,
+        "due_date": true
+      },
+      "pred": {
+        "doc_type": "utility_bill",
+        "name": "Hamza Butt",
+        "cnic": null,
+        "address": "House 9, Satellite Town",
+        "city": "Gujranwala",
+        "bill_amount": 15240.0,
+        "due_date": "2026-12-23"
+      }
+    },
+    {
+      "file": "bill_09.jpg",
+      "source": "qwen2.5vl:3b",
+      "secs": 116.64,
+      "correct": {
+        "name": true,
+        "address": true,
+        "city": true,
+        "bill_amount": true,
+        "due_date": true
+      },
+      "pred": {
+        "doc_type": "utility_bill",
+        "name": "Sana Mirza",
+        "cnic": null,
+        "address": "House 27, University Town",
+        "city": "Peshawar",
+        "bill_amount": 7380.0,
+        "due_date": "2026-12-17"
+      }
+    },
+    {
+      "file": "bill_10.jpg",
+      "source": "qwen2.5vl:3b",
+      "secs": 118.2,
+      "correct": {
+        "name": true,
+        "address": true,
+        "city": true,
+        "bill_amount": true,
+        "due_date": true
+      },
+      "pred": {
+        "doc_type": "utility_bill",
+        "name": "Zain Abbasi",
+        "cnic": null,
+        "address": "House 112, Street 40, F-11/1",
+        "city": "Islamabad",
+        "bill_amount": 2195.0,
+        "due_date": "2026-12-27"
+      }
+    }
+  ]
+}
