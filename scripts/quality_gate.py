@@ -90,7 +90,8 @@ def main(argv: list[str] | None = None) -> int:
         "| metric | value | requirement |",
         "|---|---|---|",
         f"| macro-F1 | {metrics.get('macro_f1')} | >= {cfg['min_macro_f1']} |",
-        f"| Production macro-F1 | {metrics.get('production_macro_f1')} | not worse |",
+        f"| Production macro-F1 | {metrics.get('production_macro_f1')} | "
+        f"not worse by more than {cfg.get('max_drop_vs_production', 0.0)} |",
         f"| auto-route precision | {metrics.get('auto_route_precision')} | "
         f">= {cfg.get('min_auto_route_precision')} |",
         "",
