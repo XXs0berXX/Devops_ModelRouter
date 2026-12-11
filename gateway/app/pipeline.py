@@ -9,6 +9,7 @@ import time
 
 from fastapi import HTTPException
 
+from app import audit, metrics
 from app.dispatch import dispatch
 from app.masking import MaskingFailed, mask, unmask
 from app.policy import Policy
@@ -58,6 +59,22 @@ def _model_tau() -> float | None:
 model_tau = _model_tau()
 
 
+def _mask_for_storage(text: str) -> tuple[str, dict[str, int]]:
+    """The copy that goes into audit_log: masked for every route, not just the cloud.
+
+    contracts §7.1 is explicit that message_text must be masked. Rejaa's trainer
+    masks again, but raw customer text should never be written down in the first
+    place. If masking cannot be proved complete we still write the row - an audit
+    trail with a redacted message is useful, a missing row is not.
+    """
+    try:
+        result = mask(text)
+    except MaskingFailed as exc:
+        log.error("masking failed for the stored copy: %s", exc)
+        return "<MASKING_FAILED>", {}
+    return result.text, result.entities
+
+
 def _decode_image(req: ChatRequest) -> bytes | None:
     """The frontend sends the photo base64-encoded; the backend wants raw bytes."""
     if not req.image_b64:
@@ -73,13 +90,17 @@ def _decode_image(req: ChatRequest) -> bytes | None:
 
 async def handle(req: ChatRequest) -> ChatResponse:
     started = time.perf_counter()
+    message_id = audit.new_message_id()
     image = _decode_image(req)
 
     prediction = router_predict(req.message).to_dict()
     decision = policy.decide(req, prediction, model_tau=model_tau)
+    metrics.observe_routing(prediction, decision, policy.effective_threshold(model_tau))
 
     resp = None
     mapping: dict[str, str] = {}
+    stored_text: str | None = None
+    stored_entities: dict[str, int] = {}
     if decision.route != "handoff":
         # Hard rule 3 (policies/policy.yaml): a route that may leave the bank is
         # masked first, and masking that cannot be proved complete goes to a human.
@@ -96,8 +117,11 @@ async def handle(req: ChatRequest) -> ChatResponse:
                 mapping = result.mapping
                 decision.masked = result.masked
                 decision.pii_entities = result.entities
+                stored_text, stored_entities = result.text, result.entities
 
+    attempted_a_backend = False
     if decision.route != "handoff":
+        attempted_a_backend = True
         context = {"task": "complaint"} if decision.route == "llm" else {}
         resp, used = await dispatch(
             decision.route,
@@ -128,11 +152,41 @@ async def handle(req: ChatRequest) -> ChatResponse:
             reply = unmask(reply, mapping)  # on-prem, after the cloud has answered
 
     decision.latency_ms = int((time.perf_counter() - started) * 1000)
+
+    # Masked once if the cloud route already did it, otherwise now, for storage only.
+    if stored_text is None:
+        stored_text, stored_entities = _mask_for_storage(req.message)
+
+    metrics.observe_answer(
+        decision,
+        resp,
+        stored_entities,
+        backend_failed=attempted_a_backend and resp is None,
+    )
+    await audit.record(
+        audit.AuditEntry(
+            message_id=message_id,
+            route=decision.route,
+            session_id=req.session_id,
+            customer_id=req.customer_id,
+            message_text=stored_text,
+            confidence=decision.confidence,
+            reason=decision.reason,
+            masked=decision.masked,
+            backend=decision.backend,
+            model=decision.model,
+            router_version=decision.router_version,
+            policy_version=decision.policy_version,
+            latency_ms=decision.latency_ms,
+        )
+    )
+
     return ChatResponse(
         reply=reply,
         route=decision.route,
         confidence=decision.confidence,
         decision=decision,
+        message_id=message_id,
         action=action,
         citations=citations,
     )

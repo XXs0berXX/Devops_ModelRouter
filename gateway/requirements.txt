@@ -11,3 +11,6 @@ presidio-analyzer==2.2.366
 # AnalyzerEngine is built, which does not fit the gateway's 1 GB limit and cannot
 # happen at all in a read-only container with no internet.
 en_core_web_sm @ https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl
+# Audit log, feedback and shadow rows (app/audit.py). psycopg 3, matching ml/.
+# With DATABASE_URL unset the store is a no-op, so this is not needed to run.
+psycopg[binary]==3.2.9

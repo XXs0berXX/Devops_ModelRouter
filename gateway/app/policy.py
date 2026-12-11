@@ -55,6 +55,13 @@ class Policy:
             return self.threshold
         return max(self.threshold, float(model_tau))
 
+    def as_dict(self) -> dict:
+        """The policy file as JSON, for GET /v1/policy. A copy, not the live dict."""
+        self._maybe_reload()
+        import copy
+
+        return copy.deepcopy(self._data)
+
     def _route_cfg(self, route: str) -> dict:
         return self._data.get("routes", {}).get(route, {})
 

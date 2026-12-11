@@ -74,7 +74,7 @@ services:
       CHROMA_URL: http://chromadb:8000
       REDIS_URL: redis://redis:6379/0
       DATABASE_URL: postgresql://${POSTGRES_USER:-modelroute}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-modelroute}
-      MLFLOW_TRACKING_URI: http://mlflow:5000
+      MLFLOW_TRACKING_URI: http://mlflow:5000 ROUTER_MODEL_URI=models:/modelroute-router@production
       POLICY_PATH: /policies/policy.yaml
       GROQ_API_KEY: ${GROQ_API_KEY:-}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
