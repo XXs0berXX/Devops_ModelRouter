@@ -1,0 +1,7 @@
+# Normalise line endings: LF in the repo, so Windows edits do not rewrite whole files
+# and shell scripts keep working on Linux (shellcheck SC1017).
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.woff2 binary
+*.docx binary
