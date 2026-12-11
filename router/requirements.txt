@@ -4,3 +4,4 @@ scikit-learn==1.6.1
 joblib>=1.4
 numpy>=2.0
 mlflow-skinny==2.19.0   # same version as the MLflow server in deploy/docker-compose.yml
+pandas>=2.2             # mlflow.sklearn.load_model imports it (same range as ml/requirements.txt)
