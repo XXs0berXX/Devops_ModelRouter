@@ -1,11 +1,17 @@
 from datetime import UTC, datetime
 
 import pytest
-from app.components import ROUTE_META, decision_html, decision_rows, route_trail_html
-from app.models import ChatResponse
+from app.components import (
+    ROUTE_META,
+    decision_html,
+    decision_rows,
+    route_trail_html,
+    sources_html,
+)
+from app.models import ChatResponse, Citation
 from app.ui import greeting
 
-from .test_config_models import CONTRACT_REPLY, PLACEHOLDER_REPLY
+from .test_config_models import CONTRACT_REPLY, PLACEHOLDER_REPLY, RAG_CITATIONS
 
 PLACEHOLDER = ChatResponse.from_json(PLACEHOLDER_REPLY)
 FULL = ChatResponse.from_json(CONTRACT_REPLY)
@@ -148,3 +154,29 @@ def test_otp_expiry_is_shown_in_pakistan_time():
     assert _clock("2026-12-10T12:05:00") == "17:05"  # no zone: corebank uses UTC
     assert _clock("not a date") is None
     assert _clock(None) is None
+
+
+def test_sources_are_numbered_with_document_and_section():
+    resp = ChatResponse.from_json({**PLACEHOLDER_REPLY, "route": "rag", "citations": RAG_CITATIONS})
+    out = sources_html(resp.citations)
+    assert "Sources" in out
+    assert '<span class="src-n">1</span>' in out
+    assert "Schedule of Charges" in out
+    assert "Rahbar Bank Schedule" not in out  # the bank name is trimmed
+    assert "· ATM charges" in out
+    assert 'title="Cash withdrawal at a Rahbar Bank ATM: free."' in out  # snippet on hover
+    assert "account-terms.md" in out  # no title: the file name stands in
+    assert "0.2314" not in out  # retrieval distance is never shown
+
+
+def test_sources_escape_gateway_text():
+    bad = Citation(id=1, title="<script>x</script>", section='"><b>', snippet='" onmouseover="x')
+    out = sources_html((bad,))
+    assert "<script>" not in out
+    assert "<b>" not in out
+    assert '" onmouseover' not in out
+
+
+def test_no_citations_no_sources_block():
+    assert sources_html(()) == ""
+    assert sources_html((Citation(title="T"),)).count("src-n") == 0  # no id, no badge

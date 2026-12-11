@@ -33,7 +33,8 @@ Response `200`:
                 "backend": "slm", "model": "qwen2.5:3b",
                 "router_version": "router-v1", "policy_version": 1 },
   "action": { "status": "otp_required", "challenge_id": "ch-789",
-              "sent_to": "+92******4417", "expires_at": "2026-12-10T12:05:00Z" } }
+              "sent_to": "+92******4417", "expires_at": "2026-12-10T12:05:00Z" },
+  "citations": [] }
 ```
 `reply`, `route`, `confidence` stay at the top level because `frontend/app.py`
 reads them. `decision` is the audit/explanation detail and must appear on every
@@ -45,6 +46,12 @@ response. Ammara renders it as the "why this route" card.
   `202 OTPRequired`, the gateway copies `challenge_id`, `sent_to` and `expires_at` here.
   It never copies `demo_code`. The frontend then asks for the code and verifies it with
   corebank directly (`POST /v1/otp/{challenge_id}/verify`, with `X-Customer-Id`).
+- `citations` — optional, `[]` or missing unless the reply came from bank documents.
+  On the `rag` route the gateway copies `BackendResponse.citations` (§3) unchanged.
+  Each item: `{ "id": 1, "source": "schedule-of-charges.md", "title": "Rahbar Bank
+  Schedule of Charges", "section": "ATM charges", "snippet": "...", "distance": 0.23 }`.
+  `id` is the `[n]` marker in `reply`. The frontend lists `id`, `title` (or `source`)
+  and `section` under the reply, shows `snippet` on hover, and never shows `distance`.
 
 ### POST /v1/route/explain
 Same request body. Runs routing + policy but calls **no** model. Returns the
@@ -117,6 +124,8 @@ class Backend:
 ```json
 { "text": "...", "citations": [], "tokens_in": 120, "tokens_out": 45, "model": "qwen2.5:3b" }
 ```
+`citations` is filled by the `rag` backend only, one item per document section the
+answer cites, shaped as in §1 (`backends/rag.py`). The gateway passes it through.
 The `llm` adapter reads the base URL from `LLM_BASE_URL` (OpenAI-compatible),
 never a hard-coded host — the red-team test relies on this.
 

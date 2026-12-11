@@ -76,9 +76,11 @@ def test_route_chip_escapes_unknown_routes():
 # ---------------------------------------------------------------- pages
 @pytest.fixture
 def at(env):
+    """Logged in as the admin persona, the only one that sees the staff pages."""
     st.cache_resource.clear()
     st.cache_data.clear()
     app = AppTest.from_file(HOME, default_timeout=30)
+    app.session_state["customer"] = "admin"
     app.run()
     return app
 
@@ -89,9 +91,45 @@ def open_page(app, path):
     return app
 
 
-def test_sidebar_links_on_every_page(at):
-    labels = [link.label for link in at.sidebar.get("page_link")]
-    assert labels == ["Chat", "Agent console", "Admin"]
+def links(app):
+    return [link.label for link in app.sidebar.get("page_link")]
+
+
+def test_admin_persona_never_asks_corebank():
+    from app.ui import ADMIN, persona_label, persona_name
+
+    assert persona_name(ADMIN) is None
+    assert persona_label(ADMIN) == "Admin (staff)"
+
+
+def test_admin_sees_only_the_staff_pages(at):
+    assert links(at) == ["Agent console", "Admin"]
+    assert not at.chat_input  # the default page for staff is the console, not the chat
+    assert at.get_by_key("account") is not None
+
+
+def test_customers_see_only_the_chat(env):
+    st.cache_resource.clear()
+    app = AppTest.from_file(HOME, default_timeout=30)
+    app.run()
+    assert links(app) == ["Chat"]
+    assert "Staff" not in [c.value for c in app.get_by_key("nav").caption]
+    with pytest.raises(ValueError, match="Known pages"):  # staff pages aren't registered
+        app.switch_page("views/admin.py")
+
+
+def test_switching_between_customer_and_admin(env):
+    st.cache_resource.clear()
+    app = AppTest.from_file(HOME, default_timeout=30)
+    app.run()
+    app.button(key="persona-admin").click().run()
+    assert not app.exception
+    assert app.session_state["customer"] == "admin"
+    assert links(app) == ["Agent console", "Admin"]
+    assert not app.chat_input
+    app.button(key="persona-C0002").click().run()
+    assert links(app) == ["Chat"]
+    assert app.chat_input
 
 
 def test_agent_console_lists_the_demo_handoffs(at):
@@ -114,10 +152,14 @@ def test_resolving_a_handoff_removes_it_from_the_queue(at):
     assert "rag" in at.toast[0].value
 
 
-def test_handoff_from_the_chat_reaches_the_console(at):
-    at.chat_input[0].set_value("I want to talk to a person").run()
-    open_page(at, "views/agent_console.py")
-    assert at.caption[0].value.startswith("4 waiting")
+def test_handoff_from_the_chat_reaches_the_console(env):
+    st.cache_resource.clear()
+    app = AppTest.from_file(HOME, default_timeout=30)
+    app.run()  # a customer asks for a person...
+    app.chat_input[0].set_value("I want to talk to a person").run()
+    app.button(key="persona-admin").click().run()  # ...and the admin sees it waiting
+    assert not app.exception
+    assert app.caption[0].value.startswith("4 waiting")
 
 
 def test_admin_audit_policy_and_models(at):
@@ -152,6 +194,7 @@ def test_staff_pages_on_todays_placeholder_gateway(env, monkeypatch):
     st.cache_resource.clear()
     st.cache_data.clear()
     app = AppTest.from_file(HOME, default_timeout=30)
+    app.session_state["customer"] = "admin"
     app.run()
     open_page(app, "views/agent_console.py")
     assert "GET /v1/handoffs" in app.info[0].value
