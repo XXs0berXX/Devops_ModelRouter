@@ -20,13 +20,14 @@ ROUTES = ("slm", "rag", "vision", "llm")
 # Where to go when a route fails. handoff means "give up, fetch a human".
 FALLBACK = {"llm": "slm", "rag": "slm", "slm": "handoff", "vision": "handoff"}
 
-# Generous because Ollama loads one model at a time: a text->photo switch
-# costs a model load of several seconds on the VM. Vision on the CPU-only VM takes
-# about 60-70 s per photo (model load + ~29 s image decode + generation), so it gets
-# 150 s by default; override with VISION_TIMEOUT_SECONDS.
+# Generous because the CPU-only VM swaps models: after a photo, the vision model has
+# pushed qwen2.5:3b out of memory, so the next SLM/RAG question needs a reload
+# (~16 s) plus the answer (p95 ~20 s SLM, ~18 s mean RAG) and went past the old 30 s
+# (measured: balance question -> handoff after 30.6 s). Vision takes ~115-145 s per
+# photo on the VM (docs/benchmarks-vm.md). Override with *_TIMEOUT_SECONDS.
 TIMEOUTS = {
-    "slm": 30,
-    "rag": 30,
+    "slm": float(os.getenv("SLM_TIMEOUT_SECONDS", "90")),
+    "rag": float(os.getenv("RAG_TIMEOUT_SECONDS", "90")),
     "vision": float(os.getenv("VISION_TIMEOUT_SECONDS", "150")),
     "llm": 30,
 }
