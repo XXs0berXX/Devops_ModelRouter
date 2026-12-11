@@ -7,7 +7,7 @@
 |---|---|---|
 | `views/chat.py` | `/` | Customers: chat, photo upload, OTP confirmation, feedback |
 | `views/agent_console.py` | `/agent` | Agents: handoff queue, correct the route and resolve |
-| `views/admin.py` | `/admin` | Admins: audit log (filters, CSV), policy and threshold, router models |
+| `views/admin.py` | `/admin` | Admins: audit log (filters, CSV), policy and threshold, router models, drift report |
 
 The staff pages have **no login yet** (synthetic data only); add one before a real demo.
 The pages talk to the gateway through `app/gateway.py`, and to corebank only for customer
@@ -63,3 +63,14 @@ Field names follow `docs/contracts.md` §1. Fields still under review are marked
 `PROPOSED` in `app/models.py`, the one place to rename them.
 
 Keep for deploy: port 8501 and `/_stcore/health` (the CD smoke test checks it).
+
+## Drift tab (Admin)
+
+Shows the latest drift report from `monitoring/evidently/drift_report.py`: a verdict, the
+numbers that changed against the training data, and the full Evidently report (download, or
+show it on the page). The frontend only reads files from `DRIFT_DIR`:
+
+- **On the VM:** `/drift`, the `drift-reports` volume. A daily job writes it
+  (`.github/workflows/drift.yml`).
+- **On a laptop:** `monitoring/evidently/reports/` by default. Run
+  `python monitoring/evidently/drift_report.py --demo drifted` to make one.
