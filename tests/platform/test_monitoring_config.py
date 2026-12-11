@@ -151,3 +151,44 @@ def test_dev_prometheus_is_the_real_config_plus_fake_traffic():
     real, dev = jobs("prometheus.yml"), jobs("prometheus.dev.yml")
     assert {k: v for k, v in dev.items() if k != "fake-traffic"} == real
     assert dev["fake-traffic"] == ["fake-traffic:9200"]
+
+
+# ------------------------------------------------------------------ alerts (M6)
+ALERTS = MON / "prometheus" / "alerts.yml"
+
+
+def rules() -> list[dict]:
+    groups = yaml.safe_load(ALERTS.read_text(encoding="utf-8"))["groups"]
+    return [r for g in groups for r in g["rules"]]
+
+
+@pytest.mark.parametrize("config", ["prometheus.yml", "prometheus.dev.yml"])
+def test_both_prometheus_configs_load_the_alerts(config):
+    cfg = yaml.safe_load((MON / "prometheus" / config).read_text(encoding="utf-8"))
+    assert cfg["rule_files"] == ["alerts.yml"]
+
+
+def test_alerts_are_documented_and_have_a_severity():
+    names = [r["alert"] for r in rules()]
+    assert len(names) == len(set(names))
+    for r in rules():
+        assert r["labels"]["severity"] in {"warning", "critical"}, r["alert"]
+        assert r["annotations"]["summary"] and r["annotations"]["description"], r["alert"]
+
+
+def test_alert_metrics_are_in_the_contract():
+    used = {base_name(m, HISTOGRAMS) for r in rules() for m in METRIC.findall(r["expr"])}
+    assert used
+    assert not used - KNOWN, sorted(used - KNOWN)
+
+
+def test_every_alert_has_a_promtool_test():
+    tests = yaml.safe_load((MON / "prometheus" / "alerts.test.yml").read_text(encoding="utf-8"))
+    tested = {a["alertname"] for t in tests["tests"] for a in t.get("alert_rule_test", [])}
+    assert {r["alert"] for r in rules()} <= tested
+
+
+def test_fake_exporter_can_fire_every_metric_alert():
+    emitted = set(METRIC.findall(EXPORTER.read_text(encoding="utf-8")))
+    used = {base_name(m, HISTOGRAMS) for r in rules() for m in METRIC.findall(r["expr"])}
+    assert not used - emitted, sorted(used - emitted)

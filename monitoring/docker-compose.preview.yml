@@ -2,6 +2,7 @@
 #   docker compose -f monitoring/docker-compose.preview.yml up -d
 #   open http://localhost:3001 (no login: anonymous viewer); Prometheus on :9091
 #   docker compose -f monitoring/docker-compose.preview.yml down
+# Make an alert fire: see monitoring/README.md, "See an alert fire in the preview".
 # Ports differ from `make dev` (3000/9090) so both can run at once.
 # Never used on the VM. The real stack mounts the same files from deploy/docker-compose.yml.
 name: modelroute-monitoring-preview
@@ -9,6 +10,8 @@ name: modelroute-monitoring-preview
 services:
   fake-traffic:
     build: ./fake_traffic
+    environment:
+      FAKE_INCIDENT: ${FAKE_INCIDENT:-}  # one of: errors, cloud_down, leak
 
   prometheus:
     image: prom/prometheus:v3.0.1

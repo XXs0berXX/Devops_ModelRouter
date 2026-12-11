@@ -54,6 +54,181 @@
   "panels": [
     {
       "type": "row",
+      "id": 26,
+      "title": "Alerts (monitoring/prometheus/alerts.yml)",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      },
+      "panels": []
+    },
+    {
+      "type": "stat",
+      "id": 27,
+      "title": "Alerts firing",
+      "description": "Prometheus alert rules firing now. What each one means: monitoring/README.md.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 4,
+        "x": 0,
+        "y": 1
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "count(ALERTS{alertstate=\"firing\"}) or vector(0)",
+          "legendFormat": "",
+          "refId": "A",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "Waiting for the gateway",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#7FA387",
+                "value": null
+              },
+              {
+                "color": "#D0605A",
+                "value": 1
+              }
+            ]
+          },
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "textMode": "value",
+        "orientation": "auto",
+        "showPercentChange": false
+      }
+    },
+    {
+      "type": "table",
+      "id": 28,
+      "title": "Firing and pending alerts",
+      "description": "Pending: the condition is true but has not lasted long enough yet. There is no Alertmanager, so this panel is where alerts show up.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 20,
+        "x": 4,
+        "y": 1
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max by (alertname, alertstate, severity) (ALERTS{alertstate=~\"firing|pending\"})",
+          "legendFormat": "",
+          "refId": "A",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "Nothing firing"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "severity"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "critical": {
+                        "color": "#D0605A",
+                        "index": 0
+                      },
+                      "warning": {
+                        "color": "#BC9A78",
+                        "index": 1
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true,
+              "Value": true
+            },
+            "indexByName": {
+              "alertname": 0,
+              "severity": 1,
+              "alertstate": 2
+            },
+            "renameByName": {
+              "alertname": "Alert",
+              "severity": "Severity",
+              "alertstate": "State"
+            }
+          }
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      }
+    },
+    {
+      "type": "row",
       "id": 1,
       "title": "Compliance: where customer data went",
       "collapsed": false,
@@ -61,7 +236,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 0
+        "y": 6
       },
       "panels": []
     },
@@ -78,7 +253,7 @@
         "h": 4,
         "w": 4,
         "x": 0,
-        "y": 1
+        "y": 7
       },
       "targets": [
         {
@@ -149,7 +324,7 @@
         "h": 4,
         "w": 4,
         "x": 4,
-        "y": 1
+        "y": 7
       },
       "targets": [
         {
@@ -214,7 +389,7 @@
         "h": 4,
         "w": 4,
         "x": 8,
-        "y": 1
+        "y": 7
       },
       "targets": [
         {
@@ -279,7 +454,7 @@
         "h": 4,
         "w": 4,
         "x": 12,
-        "y": 1
+        "y": 7
       },
       "targets": [
         {
@@ -347,7 +522,7 @@
         "h": 4,
         "w": 4,
         "x": 16,
-        "y": 1
+        "y": 7
       },
       "targets": [
         {
@@ -412,7 +587,7 @@
         "h": 4,
         "w": 4,
         "x": 20,
-        "y": 1
+        "y": 7
       },
       "targets": [
         {
@@ -484,7 +659,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 5
+        "y": 11
       },
       "targets": [
         {
@@ -621,7 +796,7 @@
         "h": 8,
         "w": 6,
         "x": 12,
-        "y": 5
+        "y": 11
       },
       "targets": [
         {
@@ -760,7 +935,7 @@
         "h": 8,
         "w": 6,
         "x": 18,
-        "y": 5
+        "y": 11
       },
       "targets": [
         {
@@ -826,7 +1001,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 13
+        "y": 19
       },
       "targets": [
         {
@@ -919,7 +1094,7 @@
         "h": 8,
         "w": 6,
         "x": 12,
-        "y": 13
+        "y": 19
       },
       "targets": [
         {
@@ -1026,7 +1201,7 @@
         "h": 8,
         "w": 6,
         "x": 18,
-        "y": 13
+        "y": 19
       },
       "targets": [
         {
@@ -1088,7 +1263,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 21
+        "y": 27
       },
       "panels": []
     },
@@ -1105,7 +1280,7 @@
         "h": 8,
         "w": 4,
         "x": 0,
-        "y": 22
+        "y": 28
       },
       "targets": [
         {
@@ -1176,7 +1351,7 @@
         "h": 8,
         "w": 8,
         "x": 4,
-        "y": 22
+        "y": 28
       },
       "targets": [
         {
@@ -1268,7 +1443,7 @@
         "h": 4,
         "w": 4,
         "x": 12,
-        "y": 22
+        "y": 28
       },
       "targets": [
         {
@@ -1332,7 +1507,7 @@
         "h": 4,
         "w": 4,
         "x": 16,
-        "y": 22
+        "y": 28
       },
       "targets": [
         {
@@ -1396,7 +1571,7 @@
         "h": 4,
         "w": 4,
         "x": 20,
-        "y": 22
+        "y": 28
       },
       "targets": [
         {
@@ -1456,7 +1631,7 @@
         "h": 4,
         "w": 12,
         "x": 12,
-        "y": 26
+        "y": 32
       },
       "options": {
         "mode": "markdown",
@@ -1472,7 +1647,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 30
+        "y": 36
       },
       "panels": []
     },
@@ -1489,7 +1664,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 31
+        "y": 37
       },
       "targets": [
         {
@@ -1558,7 +1733,7 @@
         "h": 8,
         "w": 6,
         "x": 12,
-        "y": 31
+        "y": 37
       },
       "targets": [
         {
@@ -1695,7 +1870,7 @@
         "h": 8,
         "w": 6,
         "x": 18,
-        "y": 31
+        "y": 37
       },
       "targets": [
         {
@@ -1765,7 +1940,7 @@
         "h": 5,
         "w": 24,
         "x": 0,
-        "y": 39
+        "y": 45
       },
       "targets": [
         {

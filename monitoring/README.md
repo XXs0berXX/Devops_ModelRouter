@@ -6,6 +6,7 @@ Owner: Ammara. Prometheus scrapes the gateway and corebank; Grafana shows the
 | Path | What it is |
 |---|---|
 | `prometheus/prometheus.yml` | Scrape config used on the VM |
+| `prometheus/alerts.yml`, `alerts.test.yml` | Alert rules, and promtool unit tests for them |
 | `prometheus/prometheus.dev.yml` | Same, plus the fake traffic exporter. Laptop only |
 | `grafana/provisioning/` | Data source (uid `prometheus`) and dashboard loader Grafana reads at start-up |
 | `grafana/dashboards/compliance.json` | The dashboard |
@@ -27,8 +28,59 @@ To change the dashboard, edit `grafana/dashboards/compliance.json` and restart G
 (`docker compose -f monitoring/docker-compose.preview.yml restart grafana`). Changes made in
 the Grafana UI are not saved. You can export a panel's JSON from the UI and paste it into the file.
 
+## Alerts
+
+Prometheus evaluates `prometheus/alerts.yml` (both configs load it). There is no
+Alertmanager, so nobody is emailed or paged. Firing alerts show in the **Alerts** row at the
+top of the dashboard.
+
+| Alert | Fires when | Severity |
+|---|---|---|
+| GatewayDown | Prometheus can't scrape the gateway for 2 minutes | critical |
+| ErrorSpike | more than 5% of messages have `outcome="error"` for 5 minutes | warning |
+| CloudDown | cloud LLM calls fail and none succeed in 5 minutes | warning |
+| LeakBlocked | the leak check blocked a cloud call in the last 5 minutes | critical |
+
+Check and test the rules after editing them. Run these from the repo root
+(`~/code/Devops_ModelRouter`):
+
+```bash
+docker run --rm -v "$PWD/monitoring/prometheus:/w:ro" -w /w --entrypoint promtool \
+  prom/prometheus:v3.0.1 check rules alerts.yml
+docker run --rm -v "$PWD/monitoring/prometheus:/w:ro" -w /w --entrypoint promtool \
+  prom/prometheus:v3.0.1 test rules alerts.test.yml
+```
+
+Both should print `SUCCESS`. Then restart Prometheus to load the new rules
+(`docker compose -f monitoring/docker-compose.preview.yml restart prometheus` for the preview).
+
+### See an alert fire in the preview
+
+Start the preview first (see above). Then, from the repo root, restart the fake exporter
+with **one** of these:
+
+```bash
+# LeakBlocked: fires in under a minute
+FAKE_INCIDENT=leak docker compose -f monitoring/docker-compose.preview.yml up -d fake-traffic
+# CloudDown: about 2 minutes
+FAKE_INCIDENT=cloud_down docker compose -f monitoring/docker-compose.preview.yml up -d fake-traffic
+# ErrorSpike: about 6 minutes (shows as "pending" for the first 5)
+FAKE_INCIDENT=errors docker compose -f monitoring/docker-compose.preview.yml up -d fake-traffic
+```
+
+Watch the **Alerts** row at the top of the dashboard (it refreshes every 30 s), or
+http://localhost:9091/alerts. To go back to normal traffic:
+
+```bash
+docker compose -f monitoring/docker-compose.preview.yml up -d fake-traffic
+```
+
+The alert clears about 5 minutes later. The preview has no gateway, so GatewayDown is always
+firing there. That is expected: on the full stack the gateway is scraped.
+
 ## What the dashboard shows
 
+- **Alerts:** how many are firing, and which ones (firing or pending).
 - **Compliance:** share handled on-prem, cloud LLM calls, PII masked (by type), leaks blocked,
   handoffs (by reason), error share, route mix over time, latency p50/p95 per route.
 - **Customer feedback and cost:** share of thumbs up; estimated cloud cost against

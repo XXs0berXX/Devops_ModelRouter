@@ -7,6 +7,7 @@ would mix with real traffic.
 
     python exporter.py            # serves http://localhost:9200/metrics
     FAKE_RPS=10 python exporter.py
+    FAKE_INCIDENT=errors python exporter.py   # make an alert fire (see INCIDENTS)
 """
 
 from __future__ import annotations
@@ -27,6 +28,14 @@ OUTCOMES = {"ok": 0.965, "error": 0.02, "blocked": 0.015}
 PII = {"CNIC": 0.35, "PHONE": 0.25, "ACCOUNT": 0.3, "EMAIL": 0.1}
 PROVIDERS = {"groq": 0.85, "gemini": 0.15}
 HANDOFF_REASONS = {"customer_request": 0.5, "low_confidence": 0.35, "complaint": 0.15}
+
+# FAKE_INCIDENT makes one alert in monitoring/prometheus/alerts.yml fire, for demos.
+INCIDENTS = {
+    "": "normal traffic",
+    "errors": "15% of messages fail (ErrorSpike)",
+    "cloud_down": "every cloud LLM call fails (CloudDown)",
+    "leak": "the leak check blocks a cloud call every few seconds (LeakBlocked)",
+}
 
 REQUESTS = Counter("modelroute_requests_total", "Routed messages", ["route", "outcome"])
 LATENCY_S = Histogram(
@@ -61,7 +70,7 @@ def pick(rng: random.Random, weights: dict[str, float]) -> str:
     return rng.choices(list(weights), weights=list(weights.values()))[0]
 
 
-def one_message(rng: random.Random) -> None:
+def one_message(rng: random.Random, incident: str = "") -> None:
     """Record the metrics the gateway would record for one customer message."""
     route = pick(rng, ROUTES)
     # The router's confidence: mostly high, low for messages it hands off.
@@ -73,6 +82,8 @@ def one_message(rng: random.Random) -> None:
             BELOW.labels(text_route).inc()
 
     outcome = pick(rng, OUTCOMES)
+    if incident == "errors" and rng.random() < 0.15:
+        outcome = "error"
     REQUESTS.labels(route, outcome).inc()
     LATENCY_S.labels(route).observe(rng.lognormvariate(0, 0.35) * LATENCY[route])
 
@@ -83,10 +94,11 @@ def one_message(rng: random.Random) -> None:
         for _ in range(rng.choice((0, 1, 1, 2, 3))):
             PII_MASKED.labels(pick(rng, PII)).inc()
         provider = pick(rng, PROVIDERS)
-        if rng.random() < 0.004:  # the leak check stops it before it leaves the bank
+        leak_rate = 0.3 if incident == "leak" else 0.004
+        if rng.random() < leak_rate:  # the leak check stops it before it leaves the bank
             LEAK_BLOCKED.inc()
         else:
-            ok = outcome != "error"
+            ok = outcome != "error" and incident != "cloud_down"
             CLOUD.labels(provider, "ok" if ok else "error").inc()
             if ok:
                 TOKENS.labels(provider, "in").inc(rng.randint(180, 650))
@@ -99,17 +111,20 @@ def main() -> None:
     port = int(os.environ.get("FAKE_PORT", "9200"))
     rps = float(os.environ.get("FAKE_RPS", "3"))
     rng = random.Random(os.environ.get("FAKE_SEED"))  # noqa: S311  fake data, not security
+    incident = os.environ.get("FAKE_INCIDENT", "")
+    if incident not in INCIDENTS:
+        raise SystemExit(f"FAKE_INCIDENT must be one of {sorted(INCIDENTS)}")
 
     MODEL_INFO.labels("production", "3", str(TAU)).set(1)
     MODEL_INFO.labels("challenger", "4", "0.78").set(1)
     accuracy = 0.91
 
     start_http_server(port)
-    print(f"fake traffic on :{port}/metrics, about {rps} messages/s", flush=True)
+    print(f"fake traffic on :{port}/metrics, {rps} messages/s, {INCIDENTS[incident]}", flush=True)
     while True:
         # Poisson arrivals: a random number of messages each second.
         for _ in range(sum(rng.random() < rps / 10 for _ in range(10))):
-            one_message(rng)
+            one_message(rng, incident)
         accuracy = min(0.98, max(0.8, accuracy + rng.uniform(-0.004, 0.004)))
         ACCURACY.set(round(accuracy, 3))
         time.sleep(1)

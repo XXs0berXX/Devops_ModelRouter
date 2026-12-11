@@ -4,6 +4,9 @@ global:
   scrape_interval: 15s
   evaluation_interval: 15s
 
+rule_files:
+  - alerts.yml  # same folder; Prometheus has no Alertmanager, see alerts.yml
+
 scrape_configs:
   - job_name: gateway
     static_configs: [{ targets: ["gateway:8000"] }]
