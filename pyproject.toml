@@ -27,6 +27,8 @@ ignore = ["S101"]  # assert is fine in tests
 
 [tool.pytest.ini_options]
 addopts = "-ra -q"
+# The gateway imports router/ and backends/ from the repo root.
+pythonpath = ["."]
 markers = [
   "network: needs a running compose stack (network isolation tests)",
   "redteam: PII red-team suite",

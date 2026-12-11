@@ -6,9 +6,8 @@ import httpx
 from fastapi import FastAPI, Response
 from prometheus_client import CONTENT_TYPE_LATEST, Counter, generate_latest
 
-from app.pipeline import handle, policy
+from app.pipeline import handle, policy, router_predict
 from app.schemas import ChatRequest
-from router import predict as router_predict
 
 VERSION = os.getenv("APP_VERSION", "dev")
 COREBANK_URL = os.getenv("COREBANK_URL", "http://corebank:8100")
