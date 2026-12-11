@@ -1,54 +1,27 @@
-"""PLACEHOLDER gateway (platform stub).
-
-This only exists so the Docker/Compose/CI/CD pipeline has a real image to build,
-scan, deploy and smoke test before the real gateway lands. Zarmeen replaces this
-package with the actual gateway (policy, masking, router, backends, audit).
-Keep these to stay compatible with deploy and CI:
-  - listen on port 8000
-  - GET /health returns 200 with JSON {"status": "ok", ...}
-  - GET /metrics in Prometheus format
-"""
-
 from __future__ import annotations
 
 import os
-import re
 
 import httpx
 from fastapi import FastAPI, Response
 from prometheus_client import CONTENT_TYPE_LATEST, Counter, generate_latest
-from pydantic import BaseModel
+
+from app.pipeline import handle, policy, router_predict
+from app.schemas import ChatRequest
 
 VERSION = os.getenv("APP_VERSION", "dev")
 COREBANK_URL = os.getenv("COREBANK_URL", "http://corebank:8100")
-COREBANK_API_KEY = os.getenv("COREBANK_API_KEY", "")
 
-app = FastAPI(title="ModelRoute gateway (placeholder)", version=VERSION)
+app = FastAPI(title="ModelRoute gateway", version=VERSION)
 ROUTED = Counter("modelroute_requests_total", "Routed messages", ["route"])
-
-# Stub router from the plan: keyword rules with the same output shape as router.predict().
-RULES = [
-    ("handoff", r"\b(human|agent|real person|manager)\b"),
-    ("llm", r"\b(complain|complaint|debited|fraud|no cash|angry|worst)\b"),
-    ("rag", r"\b(fee|charges?|profit rate|islamic|terms|schedule)\b"),
-    ("slm", r"\b(balance|block|card|transfer|statement|account)\b"),
-]
-
-
-class ChatRequest(BaseModel):
-    message: str
-    customer_id: str | None = None
-    has_image: bool = False
 
 
 def route(message: str, has_image: bool) -> tuple[str, float]:
+    """Kept because the deploy contract test imports it."""
     if has_image:
         return "vision", 1.0
-    text = message.lower()
-    for name, pattern in RULES:
-        if re.search(pattern, text):
-            return name, 0.9
-    return "handoff", 0.3
+    p = router_predict(message)
+    return p.route, p.confidence
 
 
 @app.get("/health")
@@ -59,7 +32,12 @@ def health() -> dict:
         corebank = "ok" if r.status_code == 200 else f"http {r.status_code}"
     except httpx.HTTPError:
         corebank = "unreachable"
-    return {"status": "ok", "version": VERSION, "placeholder": True, "corebank": corebank}
+    return {
+        "status": "ok",
+        "version": VERSION,
+        "corebank": corebank,
+        "policy_version": policy.version,
+    }
 
 
 @app.get("/metrics", include_in_schema=False)
@@ -69,25 +47,11 @@ def metrics() -> Response:
 
 @app.post("/v1/route/explain")
 def explain(req: ChatRequest) -> dict:
-    name, confidence = route(req.message, req.has_image)
-    return {"route": name, "confidence": confidence, "reason": "keyword stub"}
+    return policy.decide(req, router_predict(req.message).to_dict()).model_dump()
 
 
 @app.post("/v1/chat")
-def chat(req: ChatRequest) -> dict:
-    name, confidence = route(req.message, req.has_image)
-    ROUTED.labels(name).inc()
-    reply = f"[stub] This message would go to the {name.upper()} route."
-    if name == "slm" and "balance" in req.message.lower() and req.customer_id:
-        try:
-            headers = {"X-API-Key": COREBANK_API_KEY, "X-Customer-Id": req.customer_id}
-            accs = httpx.get(
-                f"{COREBANK_URL}/v1/customers/{req.customer_id}/accounts",
-                headers=headers,
-                timeout=3,
-            ).json()
-            if accs:
-                reply = f"Your {accs[0]['type']} account balance is PKR {accs[0]['balance']:,.2f}."
-        except (httpx.HTTPError, KeyError, ValueError):
-            pass
-    return {"route": name, "confidence": confidence, "reply": reply}
+async def chat(req: ChatRequest):
+    resp = await handle(req)
+    ROUTED.labels(resp.route).inc()
+    return resp

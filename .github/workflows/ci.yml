@@ -241,7 +241,10 @@ jobs:
       - name: Build
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
-          context: ${{ matrix.context }}
+          # The gateway imports router/ and backends/, so it builds from the
+          # repo root; every other image builds from its own directory.
+          context: ${{ matrix.context == 'gateway' && '.' || matrix.context }}
+          file: ${{ matrix.context }}/Dockerfile
           load: true
           push: false
           tags: ${{ steps.img.outputs.name }}:${{ github.sha }}
