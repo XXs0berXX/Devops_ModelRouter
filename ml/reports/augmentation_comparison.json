@@ -1,0 +1,29 @@
+{
+  "old": {
+    "train_rows": 4444,
+    "cv_macro_f1": 0.8963,
+    "tau": 0.67,
+    "cv_coverage": 0.8398,
+    "test_macro_f1": 0.9278,
+    "test_auto_precision": 0.9687,
+    "test_coverage": 0.8577
+  },
+  "new_b40": {
+    "train_rows": 4224,
+    "cv_macro_f1": 0.8975,
+    "tau": 0.67,
+    "cv_coverage": 0.84,
+    "test_macro_f1": 0.9248,
+    "test_auto_precision": 0.9628,
+    "test_coverage": 0.8658
+  },
+  "new_b80": {
+    "train_rows": 4748,
+    "cv_macro_f1": 0.8966,
+    "tau": 0.68,
+    "cv_coverage": 0.8378,
+    "test_macro_f1": 0.9214,
+    "test_auto_precision": 0.9702,
+    "test_coverage": 0.855
+  }
+}

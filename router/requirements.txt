@@ -1,0 +1,6 @@
+# What the gateway needs to load and run the router.
+# scikit-learn MUST be the same version as in ml/requirements.txt (pickled pipelines).
+scikit-learn==1.6.1
+joblib>=1.4
+numpy>=2.0
+mlflow-skinny==2.19.0   # same version as the MLflow server in deploy/docker-compose.yml

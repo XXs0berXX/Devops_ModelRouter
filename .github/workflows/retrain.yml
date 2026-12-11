@@ -8,12 +8,14 @@ on:
   workflow_dispatch:
     inputs:
       action:
-        description: "retrain = train + register a challenger; promote = promote the challenger"
+        description: "detect = retrain only if accuracy/drift checks fail; retrain = train + register a challenger; promote = promote the challenger"
         type: choice
-        options: [retrain, promote]
-        default: retrain
+        options: [detect, retrain, promote]
+        default: detect
+  # Scheduled runs only detect: they retrain when ml/detect.py finds low online
+  # accuracy or confidence drift (thresholds in ml/params.yaml, detect.*).
   schedule:
-    - cron: "0 21 * * 0" # Mondays 02:00 PKT
+    - cron: "0 21 * * *" # daily 02:00 PKT
 
 concurrency:
   group: retrain
@@ -25,12 +27,12 @@ permissions:
 
 jobs:
   retrain:
-    name: ${{ inputs.action || 'retrain' }}
+    name: ${{ inputs.action || 'detect' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     environment: production
     env:
-      ACTION: ${{ inputs.action || 'retrain' }}
+      ACTION: ${{ inputs.action || 'detect' }}
     steps:
       - name: Set up SSH
         env:

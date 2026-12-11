@@ -1,0 +1,11 @@
+data/raw
+!data/raw/cfpb_complaints.csv
+data/interim
+data/processed
+data/labelled.csv
+models
+reports
+mlruns
+tests
+.dvc
+**/__pycache__

@@ -111,3 +111,82 @@ Note: the placeholder currently emits `modelroute_requests_total{route}` with no
 `DATABASE_URL`, `MLFLOW_TRACKING_URI`, `POLICY_PATH`, `GROQ_API_KEY`,
 `GEMINI_API_KEY`, `HTTPS_PROXY`, `HTTP_PROXY`, `NO_PROXY`, `APP_VERSION`.
 optional: set LLM_BASE_URL in compose, otherwise defaulted in code
+
+## 7. Router improvement loop — proposed by Rejaa, for Zarmeen to review
+
+**Status: proposal.** Nothing here is agreed until Zarmeen reviews it. This section covers
+what the retrain → shadow → promote loop (`ml/`) needs from the gateway. The ML side
+already reads exactly these names (`ml/feedback_io.py`, tested against this schema in
+`ml/tests/test_feedback_io.py`). If a name changes here, change those queries in the same PR.
+
+### 7.1 Storage (Postgres, `DATABASE_URL`)
+Rows are keyed by the gateway's **`message_id`**, the id `/v1/feedback` already sends, so
+no separate `request_id` is needed. `session_id` is kept alongside it.
+
+| table | columns |
+|---|---|
+| `audit_log` | `message_id` (PK), `session_id`, `message_text` (**PII-masked**), `route` (final route), `confidence` (router top probability), `router_version` (= `decision.router_version`), `created_at` |
+| `feedback` | `message_id`, `session_id`, `rating` (`up`/`down`/null), `corrected_route` (null or a route, see 7.2), `created_at` |
+| `shadow_predictions` | `message_id`, `challenger_route`, `challenger_version`, `created_at` |
+
+`message_text` must be the masked text. The trainer masks again before training, but raw
+customer text should never be stored.
+
+### 7.2 Agent route correction
+`POST /v1/feedback` gets an optional `corrected_route`. Customers send `rating`; agents
+(handoff console) send `corrected_route` (with or without a rating):
+```json
+{ "session_id": "s-123", "message_id": "m-456", "rating": "down", "corrected_route": "handoff" }
+```
+Allowed values: `slm`, `rag`, `llm`, `handoff`. **Not `vision`:** photos are routed by
+the hard rule, not by the text model. Anything else → `422`. At least one of `rating` and
+`corrected_route` must be present.
+
+### 7.3 Shadow mode
+The gateway also loads `models:/modelroute-router@challenger`, if that alias exists.
+For each text message it calls the challenger's `predict()` and writes one
+`shadow_predictions` row, with `challenger_version` = the prediction's `model_version`.
+The challenger's route is **never acted on**, never shown, and never sent anywhere. A
+missing or failing challenger must not affect the live request: skip and log a warning.
+Run it after the response is sent, or with a short timeout.
+
+### 7.4 Model reload
+Every few minutes (proposed `ROUTER_RELOAD_SECONDS=300`), the gateway checks which version
+`@production` and `@challenger` point to. It calls `router.reload(...)` (and reloads the
+challenger) only when the version has changed. So a promotion or rollback (`promote.py`)
+takes effect without a restart. Until the first reload succeeds, keep serving the model
+already loaded.
+
+### 7.5 Threshold rule
+```
+effective_threshold = max(policy.confidence_threshold, model tau)
+```
+- The model's τ comes from `RouterModel.tau`: the MLflow version tag `tau`, or `meta.json`
+  locally.
+- Below the effective threshold, the gateway asks the customer to clarify, or hands off.
+- The policy stays the bank's override: it can only make routing stricter than the model's
+  own τ, never looser.
+- Current values: model τ **0.76**, policy **0.70**, so the effective threshold is **0.76** (measured precision per threshold: `ml/README.md`, "Final model and thresholds").
+- On the test split, τ 0.76 auto-routes 86.3% of messages at 0.967 precision, against
+  90.9% at 0.960 with the policy's 0.70.
+
+### 7.6 Router metrics (for Ammara's dashboards; names in §5 style)
+```
+modelroute_router_confidence{route}                 histogram, router top probability
+modelroute_router_below_threshold_total{route}      counter, messages under the effective threshold
+modelroute_router_model_info{alias,version,tau}     gauge = 1, one series per loaded alias
+modelroute_router_online_accuracy                   gauge, last 200 agent-reviewed messages
+```
+`online_accuracy` uses the same rule as `ml/detect.py`:
+- A message counts as right when its feedback is a thumbs up, or when the agent's
+  correction equals the route the router chose. A wrong correction counts as wrong.
+- Thumbs-down without a correction is skipped.
+
+The gateway refreshes it on the model-reload timer. `detect.py` still makes the retrain
+decision.
+
+**Drift reference for Evidently (Ammara):** each training run writes
+`ml/reports/reference.csv` (`text_length`, `route`, `predicted_route`, `confidence` on the
+test split). The registered model version carries `ref_mean_confidence` and
+`ref_below_tau_rate` as tags, plus `ref_accuracy` (test-split accuracy, the baseline
+`detect.py` compares live accuracy against). Compare live `audit_log` traffic against these.
