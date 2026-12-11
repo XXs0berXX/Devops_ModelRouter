@@ -78,6 +78,11 @@ services:
       # Live traffic uses the router MLflow marks @production (docs/rejaa-ml-handoff.md).
       # The gateway falls back to the keyword stub if no model is registered yet.
       ROUTER_MODEL_URI: ${ROUTER_MODEL_URI:-models:/modelroute-router@production}
+      # Fail fast if MLflow is down: the router loads at start-up, and MLflow's default
+      # retries block it for ~64 s (past the health check), instead of falling back to
+      # the keyword stub in ~2 s. Measured on the VM.
+      MLFLOW_HTTP_REQUEST_MAX_RETRIES: "1"
+      MLFLOW_HTTP_REQUEST_TIMEOUT: "5"
       POLICY_PATH: /policies/policy.yaml
       GROQ_API_KEY: ${GROQ_API_KEY:-}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
