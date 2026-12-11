@@ -1,7 +1,10 @@
-# Minimal scrape config so the stack runs; extend with alert rules and more jobs.
+# Scrape config and alert rules used on the VM (monitoring/README.md).
 global:
   scrape_interval: 15s
   evaluation_interval: 15s
+
+rule_files:
+  - alerts.yml  # same folder; Prometheus has no Alertmanager, see alerts.yml
 
 scrape_configs:
   - job_name: gateway

@@ -9,3 +9,4 @@
 
 qwen2.5:3b      # SLM route: account queries, intent + detail extraction
 qwen2.5vl:3b    # Vision route: CNIC and utility bill photos
+nomic-embed-text:v1.5  # RAG route: on-prem embeddings for ChromaDB (274 MB)

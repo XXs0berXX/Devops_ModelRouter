@@ -1,0 +1,14 @@
+# Grafana reads this at start-up: the Prometheus data source every dashboard uses.
+# The uid is fixed so dashboard JSON can refer to it.
+apiVersion: 1
+
+datasources:
+  - name: Prometheus
+    uid: prometheus
+    type: prometheus
+    access: proxy
+    url: http://prometheus:9090
+    isDefault: true
+    editable: false
+    jsonData:
+      timeInterval: 15s  # matches Prometheus' scrape_interval

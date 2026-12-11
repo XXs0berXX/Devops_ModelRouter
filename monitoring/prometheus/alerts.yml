@@ -1,0 +1,55 @@
+# ModelRoute alert rules. Prometheus evaluates them every 15s; there is no Alertmanager,
+# so firing alerts are shown on the Grafana dashboard ("Alerts firing") and at
+# Prometheus /alerts. Metric names: docs/contracts.md §5.
+# Check: promtool check rules alerts.yml && promtool test rules alerts.test.yml
+groups:
+  - name: modelroute
+    rules:
+      - alert: GatewayDown
+        expr: up{job="gateway"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: The gateway is not answering Prometheus
+          description: >-
+            Prometheus could not scrape gateway:8000/metrics for 2 minutes. Customers
+            probably can't chat. Check `docker compose ps gateway` and its logs.
+
+      - alert: ErrorSpike
+        expr: |
+          sum(rate(modelroute_requests_total{outcome="error"}[5m]))
+            / sum(rate(modelroute_requests_total[5m])) > 0.05
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "More than 5% of messages are failing ({{ $value | humanizePercentage }})"
+          description: >-
+            The gateway or a backend has failed more than 5% of messages for 5 minutes.
+            The "Messages per second, by outcome" panel shows when it started.
+
+      - alert: CloudDown
+        expr: |
+          sum(increase(modelroute_cloud_calls_total{outcome="error"}[5m])) > 0
+            unless sum(increase(modelroute_cloud_calls_total{outcome="ok"}[5m])) > 0
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: Every cloud LLM call in the last 5 minutes failed
+          description: >-
+            Calls to the cloud LLM (Groq / Gemini) are failing and none succeeded.
+            Messages on the llm route can't be answered. Check the egress proxy and the
+            provider's status page.
+
+      - alert: LeakBlocked
+        expr: sum(increase(modelroute_leak_blocked_total[5m])) > 0
+        labels:
+          severity: critical
+        annotations:
+          summary: The leak check stopped personal data going to the cloud
+          description: >-
+            A message still had personal data after masking, and the leak check blocked
+            the cloud call. Nothing left the bank, but masking missed something: look up
+            the message in the admin audit log and fix the masking rule.

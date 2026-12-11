@@ -1,0 +1,402 @@
+{
+  "embedder": "nomic-embed-text:v1.5",
+  "k": 4,
+  "hit_rate_at_1": 0.8667,
+  "hit_rate_at_4": 1.0,
+  "mrr": 0.9333,
+  "answer_accuracy": 0.9,
+  "cites_gold_section": 0.9667,
+  "mean_secs": 4.61,
+  "rows": [
+    {
+      "question": "What is the annual fee on the Classic debit card?",
+      "rank": 1,
+      "top": [
+        "schedule-of-charges",
+        "Debit cards"
+      ],
+      "top_distance": 0.263,
+      "secs": 10.44,
+      "answer": "The annual fee on the Rahbar Classic (PayPak) debit card is [1].",
+      "answer_ok": false,
+      "cites_gold": true
+    },
+    {
+      "question": "How much does a replacement Platinum card cost?",
+      "rank": 1,
+      "top": [
+        "schedule-of-charges",
+        "Debit cards"
+      ],
+      "top_distance": 0.32,
+      "secs": 4.5,
+      "answer": "[1] A replacement Rahbar Platinum (Visa) card costs PKR 2,500.",
+      "answer_ok": true,
+      "cites_gold": true
+    },
+    {
+      "question": "Is there a charge for withdrawing cash from another bank's ATM?",
+      "rank": 1,
+      "top": [
+        "schedule-of-charges",
+        "ATM charges"
+      ],
+      "top_distance": 0.228,
+      "secs": 4.83,
+      "answer": "Yes, there is a charge. [1] Cash withdrawal at another bank's ATM in Pakistan (1Link / PayPak network): PKR 23.44 per withdrawal.",
+      "answer_ok": true,
+      "cites_gold": true
+    },
+    {
+      "question": "What do you charge for ATM withdrawals abroad?",
+      "rank": 1,
+      "top": [
+        "schedule-of-charges",
+        "ATM charges"
+      ],
+      "top_distance": 0.227,
+      "secs": 5.2,
+      "answer": "[1] Rahbar Bank charges 3% of the amount for cash withdrawal abroad (Mastercard or Visa), with a minimum of PKR 600, plus the network's currency conversion. [4] For international use of debit cards, online (e-commerce) transactions are off by default, and use abroad is available only on Gold and Platinum cards, which must be enabled in the app.",
+      "answer_ok": true,
+      "cites_gold": true
+    },
+    {
+      "question": "Are Raast transfers free?",
+      "rank": 1,
+      "top": [
+        "schedule-of-charges",
+        "Funds transfers"
+      ],
+      "top_distance": 0.272,
+      "secs": 4.04,
+      "answer": "[1] [2] Raast transfers to any bank are free for individuals. [2]",
+      "answer_ok": true,
+      "cites_gold": true
+    },
+    {
+      "question": "How much is the IBFT fee if I send more than 25,000 in a month?",
+      "rank": 1,
+      "top": [
+        "schedule-of-charges",
+        "Funds transfers"
+      ],
+      "top_distance": 0.308,
+      "secs": 4.36,
+      "answer": "For Interbank Funds Transfer (IBFT) through the app, if you send more than PKR 25,000 in a month, the fee is 0.1% of the amount, with a maximum fee of PKR 200 per transfer [1].",
+      "answer_ok": true,
+      "cites_gold": true
+    },
+    {
+      "question": "What is the minimum balance to avoid the fee on a current account?",
+      "rank": 2,
+      "top": [
+        "account-terms",
+        "Rahbar Current Account"
+      ],
+      "top_distance": 0.305,
+      "secs": 4.64,
+      "answer": "[1] The minimum opening deposit for a Rahbar Current Account is PKR 10,000. [2] For a Rahbar Current Account, the average monthly balance to avoid the maintenance fee is PKR 25,000.",
+      "answer_ok": true,
+      "cites_gold": true
+    },
+    {
+      "question": "How much does a cheque book cost?",
+      "rank": 1,
+      "top": [
+        "schedule-of-charges",
+        "Cheques and statements"
+      ],
+      "top_distance": 0.309,
+      "secs": 4.29,
+      "answer": "A cheque book costs PKR 500 after the first one is free in the first year [1].",
+      "answer_ok": true,
+      "cites_gold": true
+    },
+    {
+      "question": "What is the charge for SMS alerts?",
+      "rank": 1,
+      "top": [
+        "schedule-of-charges",
+        "SMS alerts and digital banking"
+      ],
+      "top_distance": 0.253,
+      "secs": 3.93,
+      "answer": "[1] Transaction SMS alerts: PKR 120 per quarter, per account. [2] Complaints and Disputes Policy: lodging a complaint is always free.",
+      "answer_ok": true,
+      "cites_gold": true
+    },
+    {
+      "question": "Do you charge for filing a complaint?",
+      "rank": 2,
+      "top": [
+        "complaints-and-disputes",
+        "How to complain"
+      ],
+      "top_distance": 0.271,
+      "secs": 4.52,
+      "answer": "[2] No charge is ever made for lodging a complaint, disputing a transaction, or reversing an ATM withdrawal where cash was not dispensed. [1]",
+      "answer_ok": true,
+      "cites_gold": true
+    },
+    {
+      "question": "What is the daily ATM cash limit on the Gold card?",
+      "rank": 2,
+      "top": [
+        "transfers-and-digital-banking",
+        "Daily transfer limits"
+      ],
+      "top_distance": 0.277,
+      "secs": 5.34,
+      "answer": "The daily ATM cash limit on the Rahbar Gold (Mastercard) card is PKR 100,000 [2].",
+      "answer_ok": true,
+      "cites_gold": true
+    },
+    {
+      "question": "Can I use my PayPak card abroad?",
+      "rank": 1,
+      "top": [
+        "debit-card-terms",
+        "International and online use"
+      ],
+      "top_distance": 0.245,
+      "secs": 3.95,
+      "answer": "No, the Rahbar Classic PayPak card works only within Pakistan [1].",
+      "answer_ok": true,
+      "cites_gold": true
+    },
+    {
+      "question": "How do I activate my new debit card?",
+      "rank": 1,
+      "top": [
+        "debit-card-terms",
+        "Activating a new card"
+      ],
+      "top_distance": 0.199,
+      "secs": 4.15,
+      "answer": "Activate a new card in the app under Cards > Activate or set a PIN at any Rahbar Bank ATM within 90 days of dispatch to avoid cancellation. [1]",
+      "answer_ok": true,
+      "cites_gold": true
+    },
+    {
+      "question": "My card was stolen and I blocked it. Can I unblock it now?",
+      "rank": 1,
+      "top": [
+        "debit-card-terms",
+        "Lost, stolen or damaged cards"
+      ],
+      "top_distance": 0.232,
+      "secs": 4.3,
+      "answer": "[1] A card blocked for reasons other than loss or theft can be unblocked by the customer with an OTP. Since your card was blocked due to theft, it cannot be unblocked; you need to order a replacement card. [1]",
+      "answer_ok": true,
+      "cites_gold": true
+    },
+    {
+      "question": "How long does a replacement card take to arrive?",
+      "rank": 1,
+      "top": [
+        "debit-card-terms",
+        "Lost, stolen or damaged cards"
+      ],
+      "top_distance": 0.309,
+      "secs": 3.88,
+      "answer": "A replacement card takes 7 working days in major cities and 10 working days elsewhere [1].",
+      "answer_ok": true,
+      "cites_gold": true
+    },
+    {
+      "question": "What happens if I enter the wrong PIN three times?",
+      "rank": 1,
+      "top": [
+        "debit-card-terms",
+        "PIN and OTP safety"
+      ],
+      "top_distance": 0.339,
+      "secs": 4.44,
+      "answer": "If you enter the wrong PIN three times, your card's PIN will be locked for 24 hours [1].",
+      "answer_ok": true,
+      "cites_gold": true
+    },
+    {
+      "question": "What profit rate does the savings account pay?",
+      "rank": 1,
+      "top": [
+        "account-terms",
+        "Rahbar Savings Account"
+      ],
+      "top_distance": 0.24,
+      "secs": 4.61,
+      "answer": "The savings account pays a profit rate of 9.5% per year for balances up to PKR 1,000,000 [1]. For balances above PKR 1,000,000, the rate is 10.0% per year.",
+      "answer_ok": true,
+      "cites_gold": true
+    },
+    {
+      "question": "What documents do I need to open an Asaan account?",
+      "rank": 1,
+      "top": [
+        "account-terms",
+        "Rahbar Asaan Account"
+      ],
+      "top_distance": 0.278,
+      "secs": 4.37,
+      "answer": "To open an Asaan account, you need an original valid CNIC (or NICOP for overseas Pakistanis) and proof of income or source of funds. [2]",
+      "answer_ok": true,
+      "cites_gold": false
+    },
+    {
+      "question": "When does my account become dormant?",
+      "rank": 1,
+      "top": [
+        "account-terms",
+        "Dormant accounts"
+      ],
+      "top_distance": 0.204,
+      "secs": 3.74,
+      "answer": "Your account becomes dormant after 12 months without any customer-initiated transactions [1].",
+      "answer_ok": true,
+      "cites_gold": true
+    },
+    {
+      "question": "How can I change my address with the bank?",
+      "rank": 1,
+      "top": [
+        "account-terms",
+        "Updating your address"
+      ],
+      "top_distance": 0.228,
+      "secs": 4.76,
+      "answer": "You can update your address in the app by uploading a photo of your CNIC (if the new address is printed on it) or a utility bill not older than three months in your name. The change is confirmed with an OTP and takes effect immediately for statements and card delivery [1].",
+      "answer_ok": true,
+      "cites_gold": true
+    },
+    {
+      "question": "What is the daily limit for transfers in the app?",
+      "rank": 1,
+      "top": [
+        "transfers-and-digital-banking",
+        "Daily transfer limits"
+      ],
+      "top_distance": 0.167,
+      "secs": 4.11,
+      "answer": "The default daily limit for all outgoing transfers through the app is PKR 500,000 [1].",
+      "answer_ok": true,
+      "cites_gold": true
+    },
+    {
+      "question": "How long is an OTP valid?",
+      "rank": 1,
+      "top": [
+        "transfers-and-digital-banking",
+        "OTP confirmation"
+      ],
+      "top_distance": 0.229,
+      "secs": 3.78,
+      "answer": "An OTP is valid for 5 minutes [1].",
+      "answer_ok": true,
+      "cites_gold": true
+    },
+    {
+      "question": "My transfer failed, when will I get the money back?",
+      "rank": 2,
+      "top": [
+        "transfers-and-digital-banking",
+        "Wrong account or wrong amount"
+      ],
+      "top_distance": 0.248,
+      "secs": 3.76,
+      "answer": "It usually takes 1 working day for the amount to be returned to your account after a failed transfer [2].",
+      "answer_ok": false,
+      "cites_gold": true
+    },
+    {
+      "question": "I sent money to the wrong account, can you reverse it?",
+      "rank": 1,
+      "top": [
+        "transfers-and-digital-banking",
+        "Wrong account or wrong amount"
+      ],
+      "top_distance": 0.215,
+      "secs": 4.66,
+      "answer": "[Rahbar Bank Funds Transfers and Digital Banking - Wrong account or wrong amount] Rahbar Bank cannot reverse a completed transfer without the beneficiary's consent. You should immediately lodge a complaint, and the bank will contact the beneficiary's bank to request a return, which usually takes 5 to 15 working days and is not guaranteed. [1]",
+      "answer_ok": true,
+      "cites_gold": true
+    },
+    {
+      "question": "The ATM didn't give me cash but my account was debited. How long for the refund?",
+      "rank": 1,
+      "top": [
+        "complaints-and-disputes",
+        "ATM cash not dispensed"
+      ],
+      "top_distance": 0.17,
+      "secs": 5.2,
+      "answer": "For a Rahbar Bank ATM, the amount is usually reversed within 2 working days after the ATM is balanced [1].",
+      "answer_ok": false,
+      "cites_gold": true
+    },
+    {
+      "question": "How long does it take to resolve a complaint?",
+      "rank": 1,
+      "top": [
+        "complaints-and-disputes",
+        "Resolution timelines"
+      ],
+      "top_distance": 0.165,
+      "secs": 4.0,
+      "answer": "[1] Most complaints are resolved within 10 working days. [1]",
+      "answer_ok": true,
+      "cites_gold": true
+    },
+    {
+      "question": "Who can I escalate to if I'm unhappy with how my complaint was handled?",
+      "rank": 1,
+      "top": [
+        "complaints-and-disputes",
+        "Escalation"
+      ],
+      "top_distance": 0.241,
+      "secs": 4.95,
+      "answer": "If you're not satisfied with the resolution, you can ask for your complaint to be reviewed by the bank's Head of Complaints [1]. If you're still unsatisfied, you can then take the complaint to the State Bank of Pakistan's complaint portal or the Banking Mohtasib (banking ombudsman).",
+      "answer_ok": true,
+      "cites_gold": true
+    },
+    {
+      "question": "How does the Islamic savings account earn profit?",
+      "rank": 1,
+      "top": [
+        "islamic-banking",
+        "Rahbar Islamic Savings Account (Mudarabah)"
+      ],
+      "top_distance": 0.258,
+      "secs": 4.3,
+      "answer": "[1] Rahbar Islamic Savings Account (Mudarabah) earns profit based on the pre-agreed weightages between the customer (capital provider) and the bank (manager), shared monthly. [1]",
+      "answer_ok": true,
+      "cites_gold": true
+    },
+    {
+      "question": "What down payment do I need for Islamic car financing?",
+      "rank": 1,
+      "top": [
+        "islamic-banking",
+        "Car financing (Ijarah)"
+      ],
+      "top_distance": 0.191,
+      "secs": 4.02,
+      "answer": "For Islamic car financing (Ijarah), you need to pay a down payment of at least 30% as a security deposit [1].",
+      "answer_ok": true,
+      "cites_gold": true
+    },
+    {
+      "question": "Does Rahbar Islamic charge a penalty for late payment?",
+      "rank": 1,
+      "top": [
+        "islamic-banking",
+        "Late payment"
+      ],
+      "top_distance": 0.143,
+      "secs": 5.19,
+      "answer": "[1] Rahbar Islamic does not earn anything from late payments and a customer who pays late on purpose undertakes to give a charity amount, which goes to the bank's charity fund and is never part of the bank's income. [1]",
+      "answer_ok": true,
+      "cites_gold": true
+    }
+  ]
+}
