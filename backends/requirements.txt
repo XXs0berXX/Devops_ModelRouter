@@ -3,4 +3,4 @@
 httpx==0.29.0
 pydantic==2.14.4
 # vision: shrink photos before the model (backends/vision.py)
-pillow==11.3.0
+pillow==13.0.0

@@ -1,0 +1,8 @@
+.git
+.venv
+ml/data
+ml/models
+backends/eval
+**/__pycache__
+**/.pytest_cache
+*.md

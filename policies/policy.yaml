@@ -1,4 +1,13 @@
-# Placeholder so the gateway's policy mount exists. Zarmeen owns the real schema.
-version: 0
-threshold: 0.70
-cloud_allowed_routes: [llm]
+# Routing policy. The gateway reads this at startup and reloads it when the
+# file changes, so a rule can be changed without a restart or a redeploy.
+version: 1
+
+# Below this confidence the router is not trusted and a human takes the chat.
+confidence_threshold: 0.70
+
+routes:
+  slm:     { allow_cloud: false }
+  rag:     { allow_cloud: false }
+  vision:  { allow_cloud: false }
+  llm:     { allow_cloud: true, require_masking: true }
+  handoff: { allow_cloud: false }

@@ -60,7 +60,9 @@ services:
   gateway:
     <<: *app
     image: ${IMAGE_PREFIX:-modelroute}/gateway:${TAG:-dev}
-    build: ../gateway
+    build:
+      context: ..
+      dockerfile: gateway/Dockerfile
     networks: [internal, llm-egress]
     read_only: true
     tmpfs: [/tmp]
