@@ -85,6 +85,9 @@ services:
       MLFLOW_HTTP_REQUEST_TIMEOUT: "5"
       POLICY_PATH: /policies/policy.yaml
       GROQ_API_KEY: ${GROQ_API_KEY:-}
+      # Groq retired llama-3.3-70b-versatile (the backends default; chat calls now 404).
+      # gpt-oss-120b is the closest available model; tested with masked complaints.
+      LLM_MODEL: ${LLM_MODEL:-openai/gpt-oss-120b}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       # The only way out: through the allow-listing proxy.
       HTTPS_PROXY: http://egress-proxy:3128
