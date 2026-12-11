@@ -92,6 +92,10 @@ services:
       NO_PROXY: corebank,ollama,chromadb,redis,postgres,mlflow,prometheus,localhost,127.0.0.1
     volumes:
       - ../policies:/policies:ro
+      # gateway/app/audit.py applies deploy/sql/001_audit.sql on start-up and looks for it
+      # two levels above app/ (= /deploy/sql in the image). The image does not contain
+      # it, so without this mount the audit log silently disables itself.
+      - ../deploy/sql:/deploy/sql:ro
     depends_on:
       corebank: { condition: service_healthy }
       postgres: { condition: service_healthy }
