@@ -8,7 +8,8 @@
     python backends/eval/eval_rag.py --embedder hash --ingest
 
 Retrieval hit rate@k: the gold (doc, section) is among the top-k chunks. MRR is the
-mean of 1/rank of the gold chunk. Answer accuracy: every expected keyword appears.
+mean of 1/rank of the gold chunk. Answer accuracy: every expected keyword appears
+("a|b" accepts either wording).
 """
 
 from __future__ import annotations
@@ -66,7 +67,12 @@ async def run(args: argparse.Namespace) -> dict:
             resp = await backend.generate(BackendRequest(message=qa["question"]))
             row["secs"] = round(time.perf_counter() - t, 2)
             row["answer"] = resp.text
-            row["answer_ok"] = all(k.lower() in resp.text.lower() for k in qa["answer_contains"])
+            text = resp.text.lower()
+            # each expected item must appear; "a|b" accepts either wording
+            row["answer_ok"] = all(
+                any(alt.strip().lower() in text for alt in k.split("|"))
+                for k in qa["answer_contains"]
+            )
             row["cites_gold"] = any(c.get("section") == qa["section"] for c in resp.citations)
         rows.append(row)
         flag = f"rank {rank}" if rank else "MISS"

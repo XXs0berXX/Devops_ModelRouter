@@ -139,3 +139,32 @@ Prerequisites: Docker Desktop running, repo cloned, on this branch.
 6. `make eval-vision` - commit `backends/eval/report-model.json`.
 7. Cloud LLM: put a Groq key in `deploy/.env` (`GROQ_API_KEY=...`), then
    `GROQ_API_KEY=... .venv/bin/python -c "import asyncio; from backends import *; print(asyncio.run(get_backend('llm').generate(BackendRequest(message='The ATM at <LOCATION_1> debited 20,000 from <ACCOUNT_1> but gave no cash'))).model_dump())"`
+
+## Results (measured 2026-12-11)
+
+Laptop: i5-13420H, RTX 3050 6 GB, 16 GB RAM; Docker Desktop on WSL2. "GPU" = Ollama with
+the RTX 3050 passed through (local override, not committed); "CPU" = the default
+Compose setup, closest to the class VM. Reports: `backends/eval/`.
+
+| | Accuracy | GPU | CPU |
+|---|---|---|---|
+| SLM intent (qwen2.5:3b, 20 messages) | 20/20 | 0.72 s p50, 1.14 s p95 | not measured |
+| Vision (qwen2.5vl:3b, 20 synthetic docs) | 100% of fields, 20/20 docs | 2.9 s per image | ~50 s per image |
+| Vision OCR fallback (RapidOCR) | 96.7% of fields | - | ~1 s per image |
+| RAG retrieval (nomic-embed-text) | hit@1 0.87, hit@4 1.00, MRR 0.93 | 0.05 s per query | - |
+| RAG answers (30 pairs) | 27/30 correct, gold section cited 29/30 | 4.6 s | ~14 s |
+
+Notes:
+- Shrinking photos to 768 px before the vision model cut its input tokens by ~18%
+  and the CPU time for reading the image by ~27%, with no loss of accuracy.
+- RAG misses are a 3B-model limit: when the documents give two cases (Rahbar vs
+  other-bank ATM, usual vs maximum refund time) it often states only one, and it once
+  dropped an amount. A worked example in the prompt made it worse (the model copied it),
+  so it was removed. Fix if needed: a larger model on the RAG route, not more prompting.
+- Results vary by one or two answers between CPU and GPU (different arithmetic).
+- On CPU, a photo takes ~50 s: fine for a background KYC step, too slow for chat.
+  The VM should either accept that or route vision to a GPU host.
+- The 20 SLM test messages are clean English written by us; Roman Urdu / mixed-language
+  messages ("mera card block kar do") are not covered yet.
+- Requests sent in the first seconds after Ollama starts fail with a dropped connection;
+  the backend raises BackendError and the gateway hands off. Wait ~30 s after start.

@@ -12,7 +12,9 @@ the image goes to the internal Ollama server and nowhere else.
 from __future__ import annotations
 
 import asyncio
+import io
 import logging
+import os
 import re
 from datetime import datetime
 from typing import Any
@@ -53,6 +55,28 @@ bill. Return JSON only:
 - bill_amount: amount payable within due date as a number, or null
 - due_date: due date as YYYY-MM-DD, or null
 Copy text exactly as printed. Use null for anything not visible."""
+
+# The vision model's work grows with image resolution: ~1000 px photos took ~50 s each
+# on CPU. Documents stay readable at 768 px on the long side.
+MAX_SIDE = int(os.getenv("VISION_MAX_SIDE", "768"))
+
+
+def shrink(image: bytes, max_side: int = MAX_SIDE) -> bytes:
+    """JPEG copy of the image with its long side <= max_side; original if not needed."""
+    try:
+        from PIL import Image
+
+        img = Image.open(io.BytesIO(image))
+        if max(img.size) <= max_side:
+            return image
+        img = img.convert("RGB")
+        img.thumbnail((max_side, max_side), Image.Resampling.LANCZOS)
+        out = io.BytesIO()
+        img.save(out, format="JPEG", quality=90)
+        return out.getvalue()
+    except Exception:  # noqa: BLE001 - Pillow missing or not an image: send it as is
+        return image
+
 
 CNIC_RE = re.compile(r"^\d{5}-\d{7}-\d$")
 ADDRESS_INTENT = re.compile(r"\b(address|moved|shift(ed)?|new (house|home|flat))\b", re.I)
@@ -134,7 +158,7 @@ class VisionBackend:
                 self.s.vision_model,
                 [{"role": "user", "content": PROMPT}],
                 schema=SCHEMA,
-                images=[image],
+                images=[shrink(image)],
                 num_predict=250,
             )
             fields = normalize(res.json())

@@ -148,3 +148,17 @@ def test_synthetic_images_are_labelled():
     labels = [json.loads(x) for x in (IMAGES / "labels.jsonl").read_text().splitlines()]
     assert len(labels) == 20
     assert all((IMAGES / r["file"]).exists() for r in labels)
+
+
+def test_shrink_limits_long_side_and_keeps_small_images():
+    import io
+
+    from PIL import Image
+
+    from backends.vision import shrink
+
+    big = (IMAGES / "bill_01.jpg").read_bytes()
+    small = shrink(big, 768)
+    assert max(Image.open(io.BytesIO(small)).size) == 768
+    assert shrink(small, 768) == small  # already small: unchanged
+    assert shrink(PNG, 768) == PNG  # not an image: sent as is

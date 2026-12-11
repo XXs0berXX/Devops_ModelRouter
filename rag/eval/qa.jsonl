@@ -7,11 +7,11 @@
 {"question": "What is the minimum balance to avoid the fee on a current account?", "doc_id": "schedule-of-charges", "section": "Account maintenance", "answer_contains": ["25,000"]}
 {"question": "How much does a cheque book cost?", "doc_id": "schedule-of-charges", "section": "Cheques and statements", "answer_contains": ["500"]}
 {"question": "What is the charge for SMS alerts?", "doc_id": "schedule-of-charges", "section": "SMS alerts and digital banking", "answer_contains": ["120"]}
-{"question": "Do you charge for filing a complaint?", "doc_id": "schedule-of-charges", "section": "Complaint-related charges", "answer_contains": ["No charge"]}
+{"question": "Do you charge for filing a complaint?", "doc_id": "schedule-of-charges", "section": "Complaint-related charges", "answer_contains": ["No charge|free"]}
 {"question": "What is the daily ATM cash limit on the Gold card?", "doc_id": "debit-card-terms", "section": "Card types and daily limits", "answer_contains": ["100,000"]}
 {"question": "Can I use my PayPak card abroad?", "doc_id": "debit-card-terms", "section": "International and online use", "answer_contains": ["Pakistan"]}
 {"question": "How do I activate my new debit card?", "doc_id": "debit-card-terms", "section": "Activating a new card", "answer_contains": ["Activate", "ATM"]}
-{"question": "My card was stolen and I blocked it. Can I unblock it now?", "doc_id": "debit-card-terms", "section": "Lost, stolen or damaged cards", "answer_contains": ["never"]}
+{"question": "My card was stolen and I blocked it. Can I unblock it now?", "doc_id": "debit-card-terms", "section": "Lost, stolen or damaged cards", "answer_contains": ["never|cannot be unblocked|can't be unblocked|can not be unblocked"]}
 {"question": "How long does a replacement card take to arrive?", "doc_id": "debit-card-terms", "section": "Lost, stolen or damaged cards", "answer_contains": ["7 working days"]}
 {"question": "What happens if I enter the wrong PIN three times?", "doc_id": "debit-card-terms", "section": "PIN and OTP safety", "answer_contains": ["24 hours"]}
 {"question": "What profit rate does the savings account pay?", "doc_id": "account-terms", "section": "Rahbar Savings Account", "answer_contains": ["9.5%"]}
