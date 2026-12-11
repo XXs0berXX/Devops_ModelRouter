@@ -1,17 +1,36 @@
+# Weekly dependency updates, GROUPED: one PR per ecosystem instead of one per package.
+# CI runs on each PR; merge it when green (it needs one approval like any PR).
 version: 2
 updates:
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
+    groups:
+      github-actions:
+        patterns: ["*"]
+
   - package-ecosystem: pip
     directories: ["/corebank", "/gateway", "/frontend", "/backends"]
     schedule:
       interval: weekly
+    groups:
+      python-packages:
+        patterns: ["*"]
+    ignore:
+      # backends/requirements-ocr.txt: opencv-python-headless 4.12 needs numpy < 2.3,
+      # and no CI job installs the OCR extras, so a numpy bump there would look green
+      # but no longer install. Move numpy together with opencv/onnxruntime, by hand.
+      - dependency-name: numpy
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+
   - package-ecosystem: docker
     directories: ["/corebank", "/gateway", "/frontend", "/backends"]
     schedule:
       interval: weekly
+    groups:
+      base-images:
+        patterns: ["*"]
     # The project is on Python 3.11 everywhere (CI, every image, the ml trainer that
     # pickles the router). Moving one image to 3.13 would split versions and skip CI
     # coverage. Only patch updates of 3.11 are wanted; see docs/deployment.md.
