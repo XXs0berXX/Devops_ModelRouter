@@ -91,6 +91,8 @@ jobs:
             echo "GRAFANA_ADMIN_PASSWORD=$GRAFANA_ADMIN_PASSWORD"
             echo "GROQ_API_KEY=$GROQ_API_KEY"
             echo "GEMINI_API_KEY=$GEMINI_API_KEY"
+            # Keep the RAG embedding model and qwen2.5:3b loaded together (Ali, backends).
+            echo "OLLAMA_MAX_LOADED_MODELS=2"
           } | ssh vm "umask 077 && cat > $APP_DIR/shared/.env"
 
       - name: Deploy
@@ -128,6 +130,17 @@ jobs:
         id: models
         timeout-minutes: 20
         run: ssh vm "bash $APP_DIR/current/deploy/scripts/sync-models.sh"
+
+      - name: Load rag/docs into ChromaDB
+        id: rag
+        timeout-minutes: 10
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | \
+            ssh vm "docker login ghcr.io -u ${{ github.actor }} --password-stdin" >/dev/null
+          status=0
+          ssh vm "bash $APP_DIR/current/deploy/scripts/rag-ingest.sh" || status=$?
+          ssh vm "docker logout ghcr.io" >/dev/null 2>&1 || true
+          exit $status
 
       - name: Summary
         if: success()

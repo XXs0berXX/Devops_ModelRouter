@@ -1,0 +1,9 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+tests/
+eval/
+requirements-test.txt
+requirements-ocr.txt
+Dockerfile
+.dockerignore

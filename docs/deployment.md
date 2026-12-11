@@ -68,6 +68,21 @@ aws ec2 start-instances --instance-ids i-09c9a303f8c3e2b14
 
 The Elastic IP, domain, certificate and all volumes survive the resize.
 
+### Ollama on the VM
+
+CD sets `OLLAMA_MAX_LOADED_MODELS=2`, so the RAG route keeps `nomic-embed-text` and
+`qwen2.5:3b` loaded together instead of swapping them for every question. The team
+measured that the models in `deploy/ollama-models.txt` fit in 8 GB this way. Laptops keep
+the Compose default of 1.
+
+### Python version
+
+Everything runs Python 3.11: CI, every image, and the `ml` trainer that saves the router.
+Dependabot only proposes 3.11 patch updates (`.github/dependabot.yml`). 3.11 gets
+security fixes until October 2027, after the project ends. Moving one image to 3.13
+would split versions and leave that image's Python untested in CI; if we ever move,
+move CI and all images in one PR.
+
 ## GitHub configuration
 
 Environment **production**:
@@ -104,6 +119,13 @@ does not delete the model; to free space, run
 `docker compose -p modelroute exec ollama ollama rm <model>` on the VM.
 
 To run the sync by hand on the VM: `bash /opt/modelroute/current/deploy/scripts/sync-models.sh`.
+
+**RAG documents (`rag/docs`)**: after every deploy (and after the model sync, since it
+needs `nomic-embed-text`), CD runs `deploy/scripts/rag-ingest.sh`. It runs Ali's
+`python -m backends.rag_ingest --docs /docs --reset` in the one-off `rag-ingest` service
+(`backends` image, `ops` profile, internal network only, `rag/docs` mounted read-only),
+so ChromaDB always holds exactly the docs of the running release. By hand on the VM:
+`docker login ghcr.io` first, then `bash /opt/modelroute/current/deploy/scripts/rag-ingest.sh`.
 
 **Prove network isolation on the live VM** (good for the demo):
 ```bash
