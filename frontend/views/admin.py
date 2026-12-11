@@ -1,14 +1,14 @@
-"""Admin: the audit log, the routing policy and the loaded router models."""
+"""Admin: the audit log, the routing policy, the loaded router models and drift."""
 
 import streamlit as st
-from app import console
+from app import console, drift
 from app.gateway import GatewayError, NotAvailable
 from app.models import ROUTES
 from app.ui import gateway
 
-console.page_header("Admin", "Audit log, routing policy and router models.")
+console.page_header("Admin", "Audit log, routing policy, router models and drift.")
 
-audit_tab, policy_tab, models_tab = st.tabs(["Audit log", "Policy", "Models"])
+audit_tab, policy_tab, models_tab, drift_tab = st.tabs(["Audit log", "Policy", "Models", "Drift"])
 
 with audit_tab:
     with st.container(horizontal=True, vertical_alignment="bottom", key="audit-filters"):
@@ -91,3 +91,6 @@ with models_tab:
         st.error(str(e), icon=":material/error:")
     else:
         console.models_panel(models)
+
+with drift_tab:
+    drift.panel(drift.load(), console.local_time)

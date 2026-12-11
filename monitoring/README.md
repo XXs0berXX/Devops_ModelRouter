@@ -12,6 +12,7 @@ Owner: Ammara. Prometheus scrapes the gateway and corebank; Grafana shows the
 | `grafana/dashboards/compliance.json` | The dashboard |
 | `fake_traffic/` | Exporter that makes up realistic traffic, so every panel has data before the gateway does. Laptop only |
 | `docker-compose.preview.yml` | Fake traffic + Prometheus + Grafana on their own, for working on the dashboard |
+| `evidently/` | Drift report: is live traffic still like the router's training data? |
 
 ## Preview the dashboard on a laptop
 
@@ -92,6 +93,54 @@ firing there. That is expected: on the full stack the gateway is scraped.
 Metric names come from `docs/contracts.md` §5 and §7.6. `tests/platform/test_monitoring_config.py`
 fails if the dashboard or the exporter uses a name that isn't in the contract, or in its
 `PENDING_METRICS` list (names from contract PRs that are still open).
+
+## Drift report (Evidently)
+
+`evidently/drift_report.py` compares recent messages with the router's training reference on
+three columns: message length, the router's confidence, and the route it chose. It writes an
+HTML report (open it in a browser) and a JSON summary to `evidently/reports/` (not committed:
+each report is about 4 MB).
+
+It explains drift; it doesn't decide anything. Rejaa's `ml/detect.py` still decides whether to
+retrain. Use this report to see *what* changed when detect.py or the Grafana router panels say
+something did.
+
+```bash
+python -m venv .venv-drift && .venv-drift/bin/pip install -r monitoring/evidently/requirements.txt
+.venv-drift/bin/python monitoring/evidently/drift_report.py --demo drifted   # or --demo normal
+.venv-drift/bin/python monitoring/evidently/drift_report.py --current export.csv
+DATABASE_URL=postgresql://... .venv-drift/bin/python monitoring/evidently/drift_report.py
+.venv-drift/bin/pytest monitoring/evidently                                  # its tests
+```
+
+- **Reference:** `ml/reports/reference.csv` if a training run has written one, otherwise
+  `evidently/reference.csv`, a copy of Rejaa's file from her training run (test split: no
+  message text, only lengths, routes and confidence). Replace the copy after a retrain.
+- **Current traffic:** the gateway's `audit_log` table (contract §7.1), a CSV export of it, or
+  `--demo` (synthetic, made from the reference, for laptop demos only).
+- Photos (`vision`) are left out: they're routed by a hard rule, not by the text model.
+- Live message length is measured on the masked text, so placeholders like `[CNIC]` change it
+  slightly.
+
+It needs at least 50 messages to compare.
+
+### On the VM (automatic)
+
+1. `.github/workflows/drift.yml` runs every day at 02:30 PKT, or by hand from Actions with
+   *Run workflow*.
+2. It calls `deploy/scripts/drift.sh` over SSH. That runs the `drift` job (image `evidently`,
+   built from this folder by CI) inside the internal network, next to Postgres.
+3. The job writes `drift_status.json`, `drift_summary.json` and `drift_report.html` to the
+   `drift-reports` volume.
+4. The frontend mounts that volume read-only and shows it on **Admin > Drift**.
+
+Until the gateway creates `audit_log`, the job writes "nothing to compare yet" (exit code 3,
+not a failure) and the Drift tab says so. Once the table has 50 or more text messages, the
+next run makes a real report. Customer data never leaves the VM: the job has no internet
+access, and the report holds only lengths, routes and confidence, never message text.
+
+To see the Drift tab on a laptop, run `--demo drifted` (above), then open Admin > Drift in
+the frontend. It reads `monitoring/evidently/reports/` by default.
 
 ## On the live site
 

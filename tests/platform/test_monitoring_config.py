@@ -19,11 +19,6 @@ PENDING_METRICS = {
     # PR #9: frontend and dashboard gaps (§5)
     "modelroute_feedback_total",
     "modelroute_llm_tokens_total",
-    # PR #7: router metrics (§7.6)
-    "modelroute_router_confidence",
-    "modelroute_router_below_threshold_total",
-    "modelroute_router_model_info",
-    "modelroute_router_online_accuracy",
 }
 
 METRIC = re.compile(r"\bmodelroute_[a-z0-9_]+")

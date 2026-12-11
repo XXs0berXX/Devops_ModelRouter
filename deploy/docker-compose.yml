@@ -114,6 +114,9 @@ services:
       GATEWAY_URL: http://gateway:8000
       COREBANK_URL: http://corebank:8100
       COREBANK_API_KEY: ${COREBANK_API_KEY}
+      DRIFT_DIR: /drift
+    volumes:
+      - drift-reports:/drift:ro  # written by the drift job; Admin > Drift reads it
     depends_on:
       gateway: { condition: service_healthy }
     deploy:
@@ -234,6 +237,26 @@ services:
       mlflow: { condition: service_healthy }
       postgres: { condition: service_healthy }
 
+  # Drift report (Evidently): a one-off job run by deploy/scripts/drift.sh, like trainer.
+  # Compares recent audit_log traffic with the router's training reference.
+  drift:
+    <<: *app
+    restart: "no"
+    profiles: [drift]
+    image: ${IMAGE_PREFIX:-modelroute}/evidently:${TAG:-dev}
+    build: ../monitoring/evidently
+    read_only: true
+    tmpfs: [/tmp]
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-modelroute}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-modelroute}
+      MPLCONFIGDIR: /tmp/matplotlib
+    volumes:
+      - drift-reports:/reports
+    depends_on:
+      postgres: { condition: service_healthy }
+    deploy:
+      resources: { limits: { memory: 768m } }
+
   # ------------------------------------------------------------------ monitoring
   prometheus:
     <<: *hardening
@@ -292,3 +315,4 @@ volumes:
   ml-data:
   prometheus-data:
   grafana-data:
+  drift-reports:

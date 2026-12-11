@@ -28,7 +28,8 @@ RUN pip install --no-cache-dir --upgrade pip \
  && rm -rf /usr/local/lib/python3*/ensurepip \
  && groupadd --system --gid 10001 app \
  && useradd --system --uid 10001 --gid app --home-dir /srv --shell /usr/sbin/nologin app \
- && chown app:app /srv
+ && chown app:app /srv \
+ && mkdir -p /drift && chown app:app /drift  # drift-reports volume (Admin > Drift)
 
 COPY --chown=app:app . .
 

@@ -82,10 +82,12 @@ jobs:
       - name: Detect services
         id: detect
         run: |
-          # Images: every top-level dir with a Dockerfile, plus deploy/egress-proxy.
+          # Images: every top-level dir with a Dockerfile, plus deploy/egress-proxy and
+          # monitoring/evidently (the drift report job).
           # Tests: python projects with tests/.
           images=$( (git ls-files '*/Dockerfile' | xargs -n1 dirname | grep -v /;
-                     echo deploy/egress-proxy) | sort -u | jq -R . | jq -sc .)
+                     echo deploy/egress-proxy; echo monitoring/evidently) \
+                    | sort -u | jq -R . | jq -sc .)
           test_dirs=$(for d in corebank gateway router backends frontend; do
                         [ -d "$d/tests" ] && echo "$d"; done | jq -R . | jq -sc .)
           echo "images=$images" >> "$GITHUB_OUTPUT"
@@ -140,6 +142,10 @@ jobs:
       - run: pip install -r requirements-dev.txt
       - name: Platform tests (quality gate, PII scanner, integration)
         run: pytest tests -m "not network and not redteam"
+      - name: Drift report tests (monitoring/evidently, own requirements)
+        run: |
+          pip install -r monitoring/evidently/requirements.txt
+          pytest monitoring/evidently
 
   network-isolation:
     name: Network isolation
