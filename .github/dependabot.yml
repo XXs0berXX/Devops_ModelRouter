@@ -5,10 +5,16 @@ updates:
     schedule:
       interval: weekly
   - package-ecosystem: pip
-    directories: ["/corebank", "/gateway", "/frontend"]
+    directories: ["/corebank", "/gateway", "/frontend", "/backends"]
     schedule:
       interval: weekly
   - package-ecosystem: docker
-    directories: ["/corebank", "/gateway", "/frontend"]
+    directories: ["/corebank", "/gateway", "/frontend", "/backends"]
     schedule:
       interval: weekly
+    # The project is on Python 3.11 everywhere (CI, every image, the ml trainer that
+    # pickles the router). Moving one image to 3.13 would split versions and skip CI
+    # coverage. Only patch updates of 3.11 are wanted; see docs/deployment.md.
+    ignore:
+      - dependency-name: python
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]

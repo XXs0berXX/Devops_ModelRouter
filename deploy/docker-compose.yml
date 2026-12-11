@@ -130,7 +130,8 @@ services:
     environment:
       OLLAMA_KEEP_ALIVE: 30m
       OLLAMA_NUM_PARALLEL: "2"
-      # 1 keeps the text and vision models from both sitting in RAM on an 8 GB VM.
+      # Default 1 suits an 8 GB laptop. The VM uses 2 (set by CD), so the RAG route keeps
+      # the embedding model and qwen2.5:3b loaded instead of swapping them per question.
       OLLAMA_MAX_LOADED_MODELS: ${OLLAMA_MAX_LOADED_MODELS:-1}
     volumes:
       - ollama-models:/root/.ollama
@@ -157,6 +158,28 @@ services:
       - >-
         ollama serve & sleep 5 &&
         for m in ${OLLAMA_MODELS:-}; do ollama pull $$m || exit 1; done
+
+  # Loads rag/docs into ChromaDB. CD runs it after every deploy
+  # (deploy/scripts/rag-ingest.sh); locally use `make rag-ingest`.
+  rag-ingest:
+    <<: *app
+    restart: "no"
+    profiles: [ops]
+    image: ${IMAGE_PREFIX:-modelroute}/backends:${TAG:-dev}
+    build: ../backends
+    read_only: true
+    tmpfs: [/tmp]
+    environment:
+      OLLAMA_URL: http://ollama:11434
+      CHROMA_URL: http://chromadb:8000
+    volumes:
+      - ../rag/docs:/docs:ro
+    command: ["python", "-m", "backends.rag_ingest", "--docs", "/docs", "--reset"]
+    depends_on:
+      ollama: { condition: service_healthy }
+      chromadb: { condition: service_started }
+    deploy:
+      resources: { limits: { memory: 256m } }
 
   chromadb:
     <<: *hardening
