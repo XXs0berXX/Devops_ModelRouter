@@ -92,6 +92,9 @@ services:
       # than that: the gateway's vision timeout, the backends' Ollama client (default
       # 120 s) and the frontend's call to the gateway (FRONTEND_HTTP_TIMEOUT below).
       VISION_TIMEOUT_SECONDS: ${VISION_TIMEOUT_SECONDS:-150}
+      # SLM/RAG: a question right after a photo needs a model reload on the VM (~16 s).
+      SLM_TIMEOUT_SECONDS: ${SLM_TIMEOUT_SECONDS:-90}
+      RAG_TIMEOUT_SECONDS: ${RAG_TIMEOUT_SECONDS:-90}
       OLLAMA_TIMEOUT_SECONDS: "160"
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       # The only way out: through the allow-listing proxy.
