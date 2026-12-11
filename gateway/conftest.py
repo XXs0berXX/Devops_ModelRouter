@@ -4,8 +4,9 @@
 copies them next to app/, so plain imports work. Running pytest from gateway/
 they are one directory up, so add that to the path.
 
-Tests always use the keyword router stub: a trained model is not in the repo,
-and unit tests should not depend on one.
+Unit tests always use the keyword router stub and the fake backends: no trained
+model and no Ollama, Chroma or cloud key exist in CI, and a unit test should not
+depend on any of them. Tests that want a failure force it themselves.
 """
 
 import os
@@ -14,3 +15,4 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 os.environ.setdefault("ROUTER_STUB", "1")
+os.environ.setdefault("BACKENDS_FAKE", "1")
