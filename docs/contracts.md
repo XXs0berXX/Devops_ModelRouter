@@ -296,7 +296,8 @@ modelroute_router_online_accuracy{window}           gauge, last `window` (200) r
   0.75, 0.76, 0.8, 0.85, 0.9, 0.95, 0.99, 1.0. The policy threshold (0.70) and the model's
   tau (0.76) are edges.
 - `modelroute_router_online_accuracy` has no series until a reviewed message exists, so
-  the dashboard shows "Waiting" rather than 0%. `window` is `ONLINE_ACCURACY_WINDOW`
+  nothing reads it as 0%. The compliance dashboard does not show it for now; `detect.py`
+  is still what acts on online accuracy. `window` is `ONLINE_ACCURACY_WINDOW`
   (default 200, as `detect.window` in `ml/params.yaml`).
 
 `online_accuracy` uses the same rule as `ml/detect.py`:
