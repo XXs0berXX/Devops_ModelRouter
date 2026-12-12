@@ -1,3 +1,5 @@
+import os
+
 from app.policy import Policy
 from app.schemas import ChatRequest
 
@@ -45,6 +47,10 @@ def test_hot_reload_picks_up_a_changed_threshold(tmp_path):
 
     # Raise the bar above the prediction's confidence. No restart.
     f.write_text(POLICY_V2_STRICTER)
+    # The policy notices an edit by the file's modification time. Two writes in the same
+    # filesystem timestamp tick look identical, so move the time on, as a real edit would.
+    bumped = os.path.getmtime(f) + 5
+    os.utime(f, (bumped, bumped))
     d = p.decide(ChatRequest(message="x"), pred)
     assert d.route == "handoff"
     assert d.policy_version == 2

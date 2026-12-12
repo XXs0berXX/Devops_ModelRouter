@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 import os
 from contextlib import asynccontextmanager
 from typing import Literal
@@ -15,6 +16,10 @@ from app.schemas import ChatRequest
 
 VERSION = os.getenv("APP_VERSION", "dev")
 COREBANK_URL = os.getenv("COREBANK_URL", "http://corebank:8100")
+# The last N reviewed messages online accuracy is measured on: ml/params.yaml detect.window.
+ONLINE_ACCURACY_WINDOW = int(os.getenv("ONLINE_ACCURACY_WINDOW", "200"))
+
+log = logging.getLogger("gateway")
 
 
 def route(message: str, has_image: bool) -> tuple[str, float]:
@@ -48,6 +53,7 @@ async def lifespan(_app: FastAPI):
     """Apply the audit schema and publish the loaded model aliases, once, at boot."""
     audit.init()
     metrics.set_model_info(loaded_models())
+    await refresh_online_accuracy()  # from stored feedback, so a restart keeps it
     yield
 
 
@@ -115,7 +121,29 @@ async def feedback(req: FeedbackRequest) -> Response:
         )
     )
     metrics.observe_feedback(req.rating)
+    await refresh_online_accuracy()  # feedback is the only thing that changes it
     return Response(status_code=204)
+
+
+# The newest reviewed messages, the rows ml/detect.py's online accuracy counts: an agent
+# correction, or a thumbs up. metrics.online_accuracy applies the rule.
+ONLINE_ACCURACY_SQL = """
+    SELECT a.route, f.corrected_route, f.rating
+    FROM feedback f
+    JOIN audit_log a ON a.message_id = f.message_id
+    WHERE f.corrected_route IS NOT NULL OR f.rating = 'up'
+    ORDER BY f.created_at DESC
+    LIMIT %(limit)s
+"""
+
+
+async def refresh_online_accuracy() -> None:
+    """Recompute the online-accuracy gauge. Never fails the request that called it."""
+    try:
+        rows = await audit.query(ONLINE_ACCURACY_SQL, {"limit": ONLINE_ACCURACY_WINDOW})
+        metrics.set_online_accuracy(metrics.online_accuracy(rows), ONLINE_ACCURACY_WINDOW)
+    except Exception as exc:  # noqa: BLE001
+        log.warning("online accuracy refresh failed: %s", exc)
 
 
 # ------------------------------------------------------- console (admin) reads
