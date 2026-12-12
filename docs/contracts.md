@@ -194,7 +194,9 @@ Label values:
   `llm` route. The dashboard's "cost vs all-cloud" panel multiplies these by an
   assumed price.
 - `modelroute_latency_seconds` is a histogram (the dashboard reads p50/p95 from its
-  `_bucket` series).
+  `_bucket` series). Bucket edges in seconds: 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5,
+  1, 2.5, 5, 10, 15, 20, 30, 45, 60, 90, 120, 150, 180. Prometheus' defaults stop at 10,
+  which capped the VM's slm and rag (10-20 s) and vision at 10 s.
 
 ## 6. Environment the gateway receives (from docker-compose.yml)
 `COREBANK_URL`, `COREBANK_API_KEY`, `OLLAMA_URL`, `CHROMA_URL`, `REDIS_URL`,
@@ -219,15 +221,13 @@ Optional, with a default in code:
 Proposed by Rejaa, reviewed and accepted. This section covers what the
 retrain → shadow → promote loop (`ml/`) needs from the gateway.
 
-**Built:** §7.1 storage, §7.2 agent corrections, §7.5 the threshold rule, §7.6 the
-router metrics. The gateway's own tests run Rejaa's three queries from
-`ml/feedback_io.py` against these tables, so a column name cannot drift apart
-silently.
+**Built:** §7.1 storage, §7.2 agent corrections, §7.3 shadow mode, §7.5 the threshold
+rule, §7.6 the router metrics, including online accuracy. The gateway's own tests run
+Rejaa's three queries from `ml/feedback_io.py` against these tables, so a column name
+cannot drift apart silently.
 
-**Specified, not built:** §7.3 shadow mode and §7.4 periodic model reload. The
-`shadow_predictions` table and its row type exist and nothing writes to them yet;
-`modelroute_router_online_accuracy` is declared and not set. Retraining runs offline
-through `ml/` in the meantime.
+**Specified, not built:** §7.4 periodic model reload. The gateway loads the router once
+at startup, so a promotion needs a gateway restart.
 
 If a name here changes, change those queries in the same PR.
 
@@ -287,15 +287,25 @@ effective_threshold = max(policy.confidence_threshold, model tau)
 modelroute_router_confidence{route}                 histogram, router top probability
 modelroute_router_below_threshold_total{route}      counter, messages under the effective threshold
 modelroute_router_model_info{alias,version,tau}     gauge = 1, one series per loaded alias
-modelroute_router_online_accuracy                   gauge, last 200 agent-reviewed messages
+modelroute_router_online_accuracy{window}           gauge, last `window` (200) reviewed messages
 ```
+- `route` on both router series is the route the **router** chose, before the policy, so
+  the dashboard can divide one by the other. Photos are not counted: the hard rule
+  routes them, not the text model.
+- `modelroute_router_confidence` bucket edges: 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.65, 0.7,
+  0.75, 0.76, 0.8, 0.85, 0.9, 0.95, 0.99, 1.0. The policy threshold (0.70) and the model's
+  tau (0.76) are edges.
+- `modelroute_router_online_accuracy` has no series until a reviewed message exists, so
+  the dashboard shows "Waiting" rather than 0%. `window` is `ONLINE_ACCURACY_WINDOW`
+  (default 200, as `detect.window` in `ml/params.yaml`).
+
 `online_accuracy` uses the same rule as `ml/detect.py`:
 - A message counts as right when its feedback is a thumbs up, or when the agent's
   correction equals the route the router chose. A wrong correction counts as wrong.
 - Thumbs-down without a correction is skipped.
 
-The gateway refreshes it on the model-reload timer. `detect.py` still makes the retrain
-decision.
+The gateway recomputes it from Postgres at start-up and after every `/v1/feedback`, the
+only thing that changes it. `detect.py` still makes the retrain decision.
 
 **Drift reference for Evidently (Ammara):** each training run writes
 `ml/reports/reference.csv` (`text_length`, `route`, `predicted_route`, `confidence` on the
