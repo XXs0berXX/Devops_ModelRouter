@@ -51,3 +51,42 @@ Raw reports: `backends/eval/bench-vm-m7i-flex-large.md`, `report-rag-vm.json`,
   (~16 s) plus the answer, goes past 30 s and falls back (measured: balance question
   -> handoff after 30.6 s). Warm-up before a demo: send one SLM and one RAG question
   after any photo. Raising the SLM/RAG timeouts to ~60 s would remove the failure.
+
+## Router load test (control plane only)
+
+`POST /v1/route/explain` runs the router model and the policy, with no masking, no
+model call and no database write, so it measures the routing layer on its own.
+Locust file: `tests/load/locustfile_router.py`; messages: the team's 100 test messages.
+Measured 2026-12-12.
+
+Inside the gateway container (no network):
+
+| | Result |
+|---|---|
+| `router.predict`, one message at a time | 1.19 ms per message, ~840 msg/s on one core |
+| `router.predict_batch` | ~10,000 msg/s |
+| HTTP `/v1/route/explain` over loopback | p50 2.5 ms, p95 2.9 ms, p99 4.3 ms |
+
+From a laptop over the internet to https://13-205-211-240.sslip.io (Mumbai):
+
+| Scenario | Requests | Failures | Throughput | p50 | p95 | p99 |
+|---|---|---|---|---|---|---|
+| 20 users, 1-2 s think time | 754 | 0 | 12.6 req/s | 66 ms | 120 ms | 480 ms |
+| 50 users, 1-2 s think time | 1,846 | 0 | 30.8 req/s | 67 ms | 140 ms | 470 ms |
+| 100 users, no think time (stress) | 22,501 | 0 | 375.8 req/s | 210 ms | 490 ms | 710 ms |
+
+At normal load almost all of the ~66 ms is the network round trip and TLS; the
+server's share is ~2.5 ms.
+
+**Bottleneck:** during the stress run the gateway used 95-99% CPU (one core) while
+the VM had ~17% idle and Caddy used ~18%. The gateway runs one uvicorn worker, and
+one Python process uses one core, so ~375 req/s is the limit of one process, not of
+the VM. More workers or more gateway replicas raise it (not yet measured).
+
+**What it means:** routing takes milliseconds; generating a reply on this CPU VM takes
+seconds (SLM p50 12.3 s, two at a time in Ollama: ~0.15 replies/s). The router is
+about three orders of magnitude faster than the models it routes to, so capacity
+grows by adding model capacity (GPU hosts, vLLM, SageMaker) behind the same backend
+adapters, while the router decides which requests need the expensive models at all.
+
+Caveats: one load generator; routing path only (no masking, backends or audit writes).
